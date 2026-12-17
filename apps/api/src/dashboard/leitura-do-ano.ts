@@ -8,6 +8,7 @@ import {
 } from "../pessoas/ausencias/calculo-ausencias";
 import { montarResultados } from "../pesquisas/calculo-resultados";
 import type { Secao, ValorRespondido } from "../pesquisas/pesquisas.types";
+import { generoDoCadastro } from "./genero-do-cadastro";
 import {
   calcularIndicadoresDoAno,
   type AusenciaDoAno,
@@ -108,6 +109,7 @@ export async function lerDadosDoAno(
     select: {
       colaboradorId: true,
       dataNascimento: true,
+      genero: true,
       sexo: true,
       escolaridade: true,
     },
@@ -152,7 +154,7 @@ export async function lerDadosDoAno(
       gestorColaboradorId: v.contrato?.gestorDiretoColaboradorId ?? null,
       salario,
       nascimento: perfil?.dataNascimento ? diaDe(perfil.dataNascimento) : null,
-      sexo: perfil?.sexo ?? null,
+      sexo: generoDoCadastro(perfil),
       escolaridade: perfil?.escolaridade ?? null,
     };
   });

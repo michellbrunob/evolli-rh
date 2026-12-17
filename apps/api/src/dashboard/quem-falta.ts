@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { dataDoDia } from "../pessoas/ausencias/calculo-ausencias";
 import { semDesativacaoVigente } from "../pessoas/colaborador/desativacao";
+import { generoDoCadastro } from "./genero-do-cadastro";
 import type { PeriodoDoRelatorio } from "./indicadores-do-ano";
 
 /** O que o card "Quem é o time" usa e pode faltar no cadastro. */
@@ -17,7 +18,7 @@ export interface PessoaComDadoEmBranco {
 /**
  * T264 — quem ficou fora das contas de gênero, idade e gerações: as pessoas
  * ativas no fim do período (a mesma regra dos indicadores) sem data de
- * nascimento ou sem sexo no cadastro. Só sai quem é (nome, cargo e
+ * nascimento ou sem gênero no cadastro. Só sai quem é (nome, cargo e
  * departamento no fim do período) e O QUE falta; nenhum dado pessoal
  * preenchido sai daqui.
  */
@@ -57,7 +58,12 @@ export async function quemFalta(
       empresaId,
       colaboradorId: { in: vinculos.map((v) => v.colaborador.id) },
     },
-    select: { colaboradorId: true, dataNascimento: true, sexo: true },
+    select: {
+      colaboradorId: true,
+      dataNascimento: true,
+      genero: true,
+      sexo: true,
+    },
   });
   const perfilDe = new Map(perfis.map((p) => [p.colaboradorId, p]));
   return vinculos
@@ -65,7 +71,7 @@ export async function quemFalta(
       const perfil = perfilDe.get(c.id);
       const faltam: DadoQueFalta[] = [];
       if (!perfil?.dataNascimento) faltam.push("nascimento");
-      if (!perfil?.sexo) faltam.push("sexo");
+      if (!generoDoCadastro(perfil)) faltam.push("sexo");
       return {
         colaboradorId: c.id,
         nome: c.nome,

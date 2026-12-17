@@ -111,7 +111,7 @@ export interface VinculoDoAno {
   /** Salário do cadastro vigente no fim do período. */
   readonly salario: number | null;
   readonly nascimento: Dia | null;
-  /** Campo fechado (D5): feminino, masculino, intersexo, nao_informar. */
+  /** O gênero da ficha (`generoDoCadastro`): feminino, masculino, outro… */
   readonly sexo: string | null;
   readonly escolaridade: string | null;
 }
@@ -483,7 +483,7 @@ export interface IndicadoresDoAno {
     readonly idadeMaxima: number | null;
     readonly comNascimento: number;
     readonly piramide: readonly FaixaDaPiramide[];
-    /** Pessoas com nascimento fora de feminino/masculino (ou sem sexo). */
+    /** Pessoas com nascimento fora de feminino/masculino (ou sem gênero). */
     readonly piramideOutros: number;
     readonly geracoes: Distribuicao;
     readonly escolaridade: Distribuicao;
@@ -621,7 +621,7 @@ export const ROTULO_DO_TIPO_DE_VINCULO: Readonly<Record<TipoVinculo, string>> =
 
 export const ROTULO_DO_CAMPO: Readonly<Record<CampoConferido, string>> = {
   nascimento: "Data de nascimento",
-  sexo: "Sexo",
+  sexo: "Gênero",
   escolaridade: "Escolaridade",
   departamento: "Departamento",
   cargo: "Cargo",
@@ -784,7 +784,8 @@ export function calcularIndicadoresDoAno(e: EntradaDoAno): IndicadoresDoAno {
     feminino: "Mulheres",
     masculino: "Homens",
     intersexo: "Intersexo",
-    nao_informar: "Preferiu não informar",
+    outro: "Outro",
+    prefiro_nao_informar: "Preferiu não informar",
   };
   const sexo = distribuir(
     ativosFinais.map((v) =>
@@ -924,7 +925,11 @@ export function calcularIndicadoresDoAno(e: EntradaDoAno): IndicadoresDoAno {
               gestoresComSexo.length,
             ),
           )
-        : semValor("menos de 3 gestores com sexo informado"),
+        : semValor(
+            porGestor.size < MINIMO_DO_GRUPO
+              ? "menos de 3 gestores"
+              : "menos de 3 gestores com gênero informado",
+          ),
     mulheresPorNivel: niveisVisiveis.map(([rotulo, n]) => ({
       rotulo,
       pessoas: n.pessoas,

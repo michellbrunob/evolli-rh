@@ -43,6 +43,24 @@ Pedidos da proprietária em 17/12/2026, na homologação, sobre a Visão geral d
   empresa ativa. Mesma permissão dos indicadores (`relatorio_anual/read`), sem cache. Nenhum dado
   pessoal preenchido sai por aqui.
 
+## Tamanhos do card
+
+- Pontos de 13 px no alto do card, percentual da legenda em 15 px e unidade ("anos", "meses") no texto de
+  apoio, ao lado do número. Pontos e letras não crescem quando há pouca gente.
+- "—" não tem mini barra; o motivo é curto e diz o que falta de verdade: "menos de 3 gestores", "menos de
+  3 com data de nascimento" ou "menos de 3 em cada uma" (gerações com menos de 3 pessoas, pelo sigilo).
+- Os anos das gerações são os mesmos nos dois cards: até 1964, 1965–1980, 1981–1996, 1997–2012 e desde 2013.
+
+## Gênero: o campo da ficha
+
+- A ficha grava o gênero em `genero` (T209), mas o Dashboard, o relatório do ano e a lista de quem falta
+  liam o campo antigo `sexo` (T179), que nenhuma tela edita mais. Quem tinha o gênero preenchido
+  aparecia como faltando, e todo número por gênero ficava vazio.
+- Agora vale o `genero`; o `sexo` só conta quando o gênero está em branco. "Prefiro não informar" é
+  resposta, não falta. Nenhum dado foi alterado no banco.
+- A escolaridade tem a mesma diferença (a ficha usa as formações; o Dashboard lê o texto antigo). Fica
+  fora até a proprietária definir a regra de conversão.
+
 ## Regras mantidas
 
 - Grupos com menos de 3 pessoas continuam juntos, sem nome, e médias com menos de 3 dados continuam "—".

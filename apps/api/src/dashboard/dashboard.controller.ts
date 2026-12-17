@@ -58,7 +58,8 @@ export class DashboardController {
   @RequirePermission("relatorio_anual", "read")
   @Header("Cache-Control", "no-store")
   @ApiOperation({
-    summary: "Pessoas ativas sem data de nascimento ou sexo no cadastro (T264)",
+    summary:
+      "Pessoas ativas sem data de nascimento ou gênero no cadastro (T264)",
   })
   quemFalta(
     @Query() q: AnoDoRelatorioDto,

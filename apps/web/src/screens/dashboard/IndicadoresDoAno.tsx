@@ -373,13 +373,29 @@ export function Barras({
   );
 }
 
+/**
+ * T264 — "29 anos", "10 meses": o número no tamanho do destaque e a unidade
+ * no texto de apoio, como nos outros cards ("4 pessoas ativas hoje").
+ */
+export function ComUnidade({ texto }: { readonly texto: string }) {
+  const partes = /^([\d.,]+) ([^\d]+)$/.exec(texto);
+  return partes ? (
+    <>
+      {partes[1]}
+      <span className="dashboard__unidade"> {partes[2]}</span>
+    </>
+  ) : (
+    <>{texto}</>
+  );
+}
+
 /** Um destaque: rótulo, valor e, se houver, a mini barra (0 a 100). */
 export interface ItemDeNumero {
   readonly rotulo: string;
   /** T264 — complemento do rótulo: a faixa, ou o motivo do "—". */
   readonly nota?: string | null;
   readonly valor: string;
-  /** 0 a 100; `null` = trilho vazio; ausente = sem mini barra. */
+  /** 0 a 100; `null` ou ausente = sem mini barra (nada a medir). */
   readonly percentual?: number | null;
   readonly tom?: "saida";
 }
@@ -401,13 +417,15 @@ export function Numeros({
             {n.rotulo}
             {n.nota ? ` · ${n.nota}` : null}
           </dt>
-          <dd>{n.valor}</dd>
-          {n.percentual !== undefined ? (
+          <dd>
+            <ComUnidade texto={n.valor} />
+          </dd>
+          {typeof n.percentual === "number" ? (
             <span className="dashboard__numero-trilho" aria-hidden="true">
               <span
                 className={`dashboard__numero-barra${n.tom ? ` dashboard__numero-barra--${n.tom}` : ""}`}
                 style={{
-                  width: `${String(Math.round(Math.min(100, Math.max(0, n.percentual ?? 0))))}%`,
+                  width: `${String(Math.round(Math.min(100, Math.max(0, n.percentual))))}%`,
                 }}
               />
             </span>
@@ -595,13 +613,6 @@ export function PartesEmBarra({
   );
 }
 
-/** T264 — com pouca gente, pontos maiores: o desenho ocupa o espaço. */
-function tamanhoDosPontos(total: number): string {
-  if (total <= 24) return "grande";
-  if (total <= 80) return "medio";
-  return total <= 240 ? "pequeno" : "minimo";
-}
-
 /**
  * Um ponto por pessoa. T264 — cada parte tem cor E forma (círculo,
  * quadrado, losango; vazado em quem não informou), e a legenda ao lado traz
@@ -619,7 +630,7 @@ export function Pontos({
   return (
     <div className="dashboard__pontos-quadro">
       <div
-        className={`dashboard__pontos dashboard__pontos--${tamanhoDosPontos(d.total)}`}
+        className={`dashboard__pontos${d.total > 240 ? " dashboard__pontos--minimo" : ""}`}
         role="img"
         aria-label={descricao}
       >
@@ -895,7 +906,8 @@ function idadeNaFaixa(r: IndicadoresDoAnoApi["retrato"]): {
   const maior = r.idadeMaxima ?? null;
   if (media === null) return { nota: r.idadeMedia.motivo, percentual: null };
   if (menor === null || maior === null) return { nota: null, percentual: null };
-  if (menor === maior) return { nota: "todos com a mesma", percentual: 100 };
+  if (menor === maior)
+    return { nota: `todos com ${String(menor)}`, percentual: 100 };
   return {
     nota: `de ${String(menor)} a ${String(maior)}`,
     percentual: parteDe(media - menor, maior - menor),
@@ -942,9 +954,9 @@ export function QuemEOTime({
       tabela={total > 0 ? tabela : null}
       regra={
         <p>
-          Gênero pelo campo sexo do cadastro; idade e gerações pela data de
-          nascimento. Grupos com menos de 3 pessoas ficam juntos, e indicadores
-          com menos de 3 dados aparecem como “—”.
+          Gênero, o da ficha; idade e gerações pela data de nascimento. Grupos
+          com menos de 3 pessoas ficam juntos, e indicadores com menos de 3
+          dados aparecem como “—”.
         </p>
       }
     >
@@ -979,7 +991,11 @@ export function QuemEOTime({
                 rotulo: geracao
                   ? geracaoComAnos(geracao.rotulo)
                   : "Geração mais presente",
-                nota: geracao ? null : "menos de 3 pessoas em cada uma",
+                nota: geracao
+                  ? null
+                  : r.comNascimento < 3
+                    ? "menos de 3 com data de nascimento"
+                    : "menos de 3 em cada uma",
                 valor:
                   parteDaGeracao === null
                     ? "—"
@@ -1057,15 +1073,19 @@ export function NumerosComBarra({
       {itens.map((n) => (
         <div key={n.rotulo} className="dashboard__numero">
           <dt>{n.rotulo}</dt>
-          <dd>{n.valor}</dd>
-          <span className="dashboard__numero-trilho" aria-hidden="true">
-            <span
-              className={`dashboard__numero-barra${n.tom ? ` dashboard__numero-barra--${n.tom}` : ""}`}
-              style={{
-                width: `${String(Math.round(Math.min(100, Math.max(0, n.percentual ?? 0))))}%`,
-              }}
-            />
-          </span>
+          <dd>
+            <ComUnidade texto={n.valor} />
+          </dd>
+          {n.percentual !== null ? (
+            <span className="dashboard__numero-trilho" aria-hidden="true">
+              <span
+                className={`dashboard__numero-barra${n.tom ? ` dashboard__numero-barra--${n.tom}` : ""}`}
+                style={{
+                  width: `${String(Math.round(Math.min(100, Math.max(0, n.percentual))))}%`,
+                }}
+              />
+            </span>
+          ) : null}
         </div>
       ))}
     </dl>
@@ -1125,7 +1145,7 @@ export function TempoDeCasaDoAno({
         <>
           <p className="dashboard__destaque">
             <span className="dashboard__destaque-valor">
-              {valorOuNulo(t.mediaAnos, emAnos) ?? "—"}
+              <ComUnidade texto={valorOuNulo(t.mediaAnos, emAnos) ?? "—"} />
             </span>{" "}
             em média
             {t.medianaAnos.valor !== null
@@ -1264,8 +1284,9 @@ export function IdadeEGenero({
     ...r.piramide.flatMap((f) => [f.feminino ?? 0, f.masculino ?? 0]),
   );
   const celula = (n: number | null) => (n === null ? "1 ou 2" : String(n));
-  // Ninguém com sexo feminino ou masculino: a pirâmide ficaria toda em zero.
-  const semSexo = r.comNascimento > 0 && r.piramideOutros >= r.comNascimento;
+  // Ninguém com gênero feminino ou masculino: a pirâmide ficaria toda em zero.
+  const semGeneroDefinido =
+    r.comNascimento > 0 && r.piramideOutros >= r.comNascimento;
   // 1 ou 2 pessoas: uma barra curta tracejada, sem o tamanho exato.
   const barra = (n: number | null) =>
     n === 0 ? null : (
@@ -1283,8 +1304,8 @@ export function IdadeEGenero({
       subtitulo="Pessoas em cada faixa de idade"
       regra={
         <p>
-          Faixas pela data de nascimento e gênero pelo campo sexo. Uma célula
-          com 1 ou 2 pessoas não mostra o número, para não identificar ninguém.
+          Faixas pela data de nascimento e gênero da ficha. Uma célula com 1 ou
+          2 pessoas não mostra o número, para não identificar ninguém.
         </p>
       }
     >
@@ -1295,12 +1316,12 @@ export function IdadeEGenero({
         >
           A pirâmide aparece quando as datas de nascimento forem preenchidas.
         </Vazio>
-      ) : semSexo ? (
+      ) : semGeneroDefinido ? (
         <Vazio
-          titulo="Sem sexo informado no cadastro"
+          titulo="Sem gênero informado no cadastro"
           acao={{ rotulo: "Completar cadastro", href: COLABORADORES }}
         >
-          A pirâmide aparece quando o sexo for preenchido na ficha de cada
+          A pirâmide aparece quando o gênero for preenchido na ficha de cada
           pessoa.
         </Vazio>
       ) : (
@@ -1342,8 +1363,9 @@ export function IdadeEGenero({
           </table>
           {r.piramideOutros > 0 ? (
             <p className="dashboard__nota">
-              {pessoas(r.piramideOutros)} sem sexo informado no cadastro{" "}
-              {r.piramideOutros === 1 ? "fica" : "ficam"} fora da pirâmide.
+              {pessoas(r.piramideOutros)} com outra opção ou sem gênero
+              informado {r.piramideOutros === 1 ? "fica" : "ficam"} fora da
+              pirâmide.
             </p>
           ) : null}
           <BaseDoCalculo

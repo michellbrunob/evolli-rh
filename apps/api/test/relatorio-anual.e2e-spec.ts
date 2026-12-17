@@ -545,7 +545,7 @@ describe("T223 — Relatório do ano em PDF (e2e)", () => {
     });
     const gravar = async (
       colaboradorId: string,
-      dados: { dataNascimento: Date | null; sexo: "feminino" | null },
+      dados: { dataNascimento: Date | null; genero: "feminino" | null },
     ) =>
       prisma.perfilPessoalColaborador.upsert({
         where: {
@@ -562,14 +562,14 @@ describe("T223 — Relatório do ano em PDF (e2e)", () => {
       });
     await prisma.perfilPessoalColaborador.updateMany({
       where: { empresaId: empresaA },
-      data: { dataNascimento: null, sexo: null },
+      data: { dataNascimento: null, genero: null, sexo: null },
     });
     const dataNascimento = new Date("1990-05-10T00:00:00.000Z");
     await gravar(completa!.colaboradorId, {
       dataNascimento,
-      sexo: "feminino",
+      genero: "feminino",
     });
-    await gravar(semSexo!.colaboradorId, { dataNascimento, sexo: null });
+    await gravar(semSexo!.colaboradorId, { dataNascimento, genero: null });
 
     for (const c of [rhA, dpA, masterA]) {
       const r = await get(rota, c).expect(200);
@@ -606,6 +606,12 @@ describe("T223 — Relatório do ano em PDF (e2e)", () => {
     }
     const b = await get(rota, rhB).expect(200);
     expect(b.body.pessoas).toEqual([]);
+
+    // O mesmo gênero da ficha vale nos indicadores: só uma pessoa informou.
+    const i = await get(`/v1/dashboard/indicadores?ano=${ANO}`, rhA).expect(
+      200,
+    );
+    expect(i.body.indicadores.retrato.sexo.semDado.pessoas).toBe(3);
   });
 
   it("auditoria: a exportação fica na trilha só com ids", async () => {

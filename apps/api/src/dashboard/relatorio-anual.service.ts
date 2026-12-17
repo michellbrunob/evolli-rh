@@ -171,7 +171,7 @@ export class RelatorioAnualService {
     };
   }
 
-  /** T264 — quem está sem data de nascimento ou sexo no cadastro. */
+  /** T264 — quem está sem data de nascimento ou gênero no cadastro. */
   async quemFalta(
     ano: number,
     ctx: PessoasAuditContext,

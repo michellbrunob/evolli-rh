@@ -514,3 +514,24 @@ describe("T264 — faixa de idade do time", () => {
     expect(r.idadeMaxima).toBeNull();
   });
 });
+
+describe("T264 — motivo de 'Mulheres na gestão' sem número", () => {
+  const motivo = (gestores: number) =>
+    calcularIndicadoresDoAno(
+      entrada(2026, "2026-12-17", {
+        vinculos: [
+          ...Array.from({ length: gestores }, (_, i) =>
+            vinculo({ colaboradorId: `g${String(i)}`, sexo: null }),
+          ),
+          ...Array.from({ length: gestores }, (_, i) =>
+            vinculo({ gestorColaboradorId: `g${String(i)}` }),
+          ),
+        ],
+      }),
+    ).gestao.mulheresNaGestao.motivo;
+
+  it("menos de 3 gestores, ou gestores suficientes sem o gênero na ficha", () => {
+    expect(motivo(1)).toBe("menos de 3 gestores");
+    expect(motivo(3)).toBe("menos de 3 gestores com gênero informado");
+  });
+});

@@ -2,7 +2,7 @@
  * T247 (AJ-22) — os indicadores do ano para as abas do Dashboard:
  *
  *   GET /dashboard/indicadores?ano=   os mesmos números do relatório em PDF
- *   GET /dashboard/quem-falta?ano=    quem está sem data de nascimento ou sexo
+ *   GET /dashboard/quem-falta?ano=    quem está sem data de nascimento ou gênero
  *
  * Só RH, DP e o master técnico, na empresa ativa. Sem cache. Grupos com
  * menos de 3 pessoas já chegam juntos (ou `null`) do servidor.

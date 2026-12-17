@@ -4332,7 +4332,7 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
       "PlenoR$ 3.000 · 5 pessoas",
     );
     expect(bloco("Mulheres e homens no mesmo nível")).toHaveTextContent(
-      "Sem sexo e nível suficientes no cadastro",
+      "Sem gênero e nível suficientes no cadastro",
     );
     const beneficios = bloco("Benefícios");
     expect(beneficios).toHaveTextContent("Vale-refeição9 / 11 pessoas");
@@ -4493,14 +4493,14 @@ describe("T247 (AJ-27) — textos das abas do Dashboard sem gafes", () => {
     unmount();
   });
 
-  it("Idade e gênero: 'sexo' como no cadastro e, sem sexo informado, o vazio com ação", async () => {
+  it("Idade e gênero: sem gênero informado, o vazio com ação", async () => {
     servidorAjustado((d) => {
       d.indicadores.retrato.piramideOutros = 2;
     });
     const { unmount } = render(<Tela aba="pessoas" podeGerarRelatorioAnual />);
     await lido();
     expect(bloco("Idade e gênero")).toHaveTextContent(
-      "2 pessoas sem sexo informado no cadastro ficam fora da pirâmide.",
+      "2 pessoas com outra opção ou sem gênero informado ficam fora da pirâmide.",
     );
     unmount();
     servidorAjustado((d) => {
@@ -4512,7 +4512,7 @@ describe("T247 (AJ-27) — textos das abas do Dashboard sem gafes", () => {
     render(<Tela aba="pessoas" podeGerarRelatorioAnual />);
     await lido();
     const b = bloco("Idade e gênero");
-    expect(b).toHaveTextContent("Sem sexo informado no cadastro");
+    expect(b).toHaveTextContent("Sem gênero informado no cadastro");
     expect(b.querySelector(".dashboard__piramide")).toBeNull();
     expect(
       within(b).getByRole("link", { name: "Completar cadastro" }),
@@ -4995,7 +4995,45 @@ describe("T264 — cards do time e o topo do resumo", () => {
     render(<Tela podeGerarRelatorioAnual />);
     await lido();
     expect(bloco("Quem é o time")).toHaveTextContent(
-      "Geração mais presente · menos de 3 pessoas em cada uma—",
+      "Geração mais presente · menos de 3 em cada uma—",
+    );
+  });
+
+  it("número grande só no número: a unidade fica pequena, e o '—' não tem barra", async () => {
+    servidorComQuemFalta((d) => {
+      d.indicadores.gestao.mulheresNaGestao = sem("menos de 3 gestores");
+      d.indicadores.retrato.geracoes = dist([]);
+      d.indicadores.retrato.comNascimento = 2;
+    });
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const numeros = [
+      ...bloco("Quem é o time").querySelectorAll(".dashboard__numero"),
+    ];
+    expect(numeros[0]!.querySelector("dd")).toHaveTextContent("33 anos");
+    expect(
+      numeros[0]!.querySelector("dd .dashboard__unidade"),
+    ).toHaveTextContent(/^anos$/);
+    expect(
+      numeros[0]!.querySelector(".dashboard__numero-trilho"),
+    ).not.toBeNull();
+    for (const n of numeros.slice(1)) {
+      expect(n.querySelector("dd")).toHaveTextContent("—");
+      expect(n.querySelector(".dashboard__numero-trilho")).toBeNull();
+    }
+    expect(numeros[1]).toHaveTextContent(
+      "Mulheres na gestão · menos de 3 gestores—",
+    );
+    // O motivo diz o que falta de verdade: datas, não o tamanho do grupo.
+    expect(numeros[2]).toHaveTextContent(
+      "Geração mais presente · menos de 3 com data de nascimento—",
+    );
+    const destaque = bloco("Tempo de casa").querySelector(
+      ".dashboard__destaque-valor",
+    )!;
+    expect(destaque).toHaveTextContent("2 anos");
+    expect(destaque.querySelector(".dashboard__unidade")).toHaveTextContent(
+      /^anos$/,
     );
   });
 

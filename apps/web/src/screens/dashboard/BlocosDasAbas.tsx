@@ -205,9 +205,9 @@ export function Geracoes({
       subtitulo="Pessoas ativas pelo ano de nascimento"
       regra={
         <p>
-          Geração Z (1997 em diante), Millennials (1981 a 1996), Geração X (1965
-          a 1980) e Baby boomers (até 1964), pela data de nascimento do
-          cadastro. Grupos com menos de 3 pessoas ficam juntos.
+          Geração Alfa (desde 2013), Geração Z (1997 a 2012), Millennials (1981
+          a 1996), Geração X (1965 a 1980) e Baby boomers (até 1964), pela data
+          de nascimento do cadastro. Grupos com menos de 3 pessoas ficam juntos.
         </p>
       }
     >
@@ -615,10 +615,10 @@ export function MulheresEHomensPorNivel({
     >
       {niveis.length === 0 ? (
         <Vazio
-          titulo="Sem sexo e nível suficientes no cadastro"
+          titulo="Sem gênero e nível suficientes no cadastro"
           acao={{ rotulo: "Completar cadastro", href: COLABORADORES }}
         >
-          A comparação precisa de nível e sexo preenchidos, com pelo menos 3
+          A comparação precisa de nível e gênero preenchidos, com pelo menos 3
           mulheres e 3 homens no mesmo nível.
         </Vazio>
       ) : (

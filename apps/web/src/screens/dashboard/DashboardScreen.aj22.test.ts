@@ -249,3 +249,32 @@ describe("T247 (AJ-29) — o estilo novo nas outras abas", () => {
     );
   });
 });
+
+describe("T264 — tamanhos do card Quem é o time iguais aos dos outros cards", () => {
+  const regra = (seletor: string) => {
+    const i = css.indexOf(`\n${seletor} {`);
+    expect(i).toBeGreaterThan(-1);
+    return css.slice(i, css.indexOf("}", i));
+  };
+
+  it("os pontos nunca passam de 13 px (0,8125rem), com pouca ou muita gente", () => {
+    const tamanhos = [...css.matchAll(/--ponto:\s*([\d.]+)rem/g)].map((m) =>
+      Number(m[1]),
+    );
+    expect(tamanhos.length).toBeGreaterThan(0);
+    expect(Math.max(...tamanhos)).toBeLessThanOrEqual(0.8125);
+  });
+
+  it("percentual da legenda em 15 px; unidade, nome e pessoas no tamanho de apoio", () => {
+    expect(regra(".dashboard__retrato-percentual")).toContain(
+      "font-size: 0.9375rem",
+    );
+    expect(regra(".dashboard__unidade")).toContain(
+      "font-size: var(--text-caption)",
+    );
+  });
+
+  it("os pontos ficam no alto do card, junto do título", () => {
+    expect(regra(".dashboard__pontos-quadro")).toContain("align-items: start");
+  });
+});
