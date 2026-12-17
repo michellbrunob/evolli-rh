@@ -130,7 +130,7 @@ describe("T189 — o que o seletor mostra", () => {
     const botao = await screen.findByRole("button", { name: /Empresa ativa/ });
     expect(botao).toHaveAttribute("aria-expanded", "false");
     expect(botao).toHaveTextContent("Empresa Alfa");
-    expect(botao).toHaveTextContent("Código ALFA");
+    expect(botao).not.toHaveTextContent("Código");
     expect(botao.querySelector("svg.seletor-empresa__seta")).not.toBeNull();
     // Sem CNPJ nem identificador fiscal: só o que o contrato traz.
     expect(document.body.textContent).not.toMatch(/CNPJ|CPF/);
@@ -147,7 +147,7 @@ describe("T189 — o que o seletor mostra", () => {
   ])("%s vê a empresa só para leitura e não pede a lista", (papel) => {
     montar({ podeTrocarEmpresa: false, papelDoAtor: papel });
     expect(screen.getByText("Empresa Alfa")).toBeInTheDocument();
-    expect(screen.getByText("Código ALFA")).toBeInTheDocument();
+    expect(screen.queryByText(/Código/)).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     expect(listarEmpresasDoContexto).not.toHaveBeenCalled();
   });
@@ -589,7 +589,7 @@ describe("T207 — lista Empresas da conta e busca (E-1, E-3)", () => {
       within(lista)
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(["ESEmpresa Sintetica 05Código E05"]);
+    ).toEqual(["ESEmpresa Sintetica 05"]);
     expect(screen.getByText("1 empresa encontrada.")).toBeInTheDocument();
 
     fireEvent.change(busca, { target: { value: "nada disso" } });
@@ -745,7 +745,7 @@ describe("T209 — cartão e lista como no novo desenho", () => {
 });
 
 describe("T209 — CNPJ e as ações de empresa no seletor", () => {
-  it("com CNPJ, ele aparece com máscara abaixo do nome (no cartão e na lista); sem CNPJ, o código", async () => {
+  it("com CNPJ, ele aparece com máscara abaixo do nome (no cartão e na lista); sem CNPJ, nada (T247, AJ-11)", async () => {
     vi.mocked(listarEmpresasDoContexto).mockResolvedValue([
       { ...ALFA, cnpj: "11222333000181" },
       BETA,
@@ -753,10 +753,10 @@ describe("T209 — CNPJ e as ações de empresa no seletor", () => {
     montar({ empresaAtiva: { ...ALFA, cnpj: "11222333000181" } });
     const botao = await screen.findByRole("button", { name: /Empresa ativa/ });
     expect(botao).toHaveTextContent("11.222.333/0001-81");
-    expect(botao).not.toHaveTextContent("Código ALFA");
+    expect(botao).not.toHaveTextContent("Código");
     await abrirLista();
     expect(opcao("Empresa Alfa")).toHaveTextContent("11.222.333/0001-81");
-    expect(opcao("Empresa Beta")).toHaveTextContent("Código BETA");
+    expect(opcao("Empresa Beta")).not.toHaveTextContent("Código");
   });
 
   it("'Adicionar empresa' e 'Gerenciar empresas' depois da lista; cada um fecha o painel e chama o shell", async () => {

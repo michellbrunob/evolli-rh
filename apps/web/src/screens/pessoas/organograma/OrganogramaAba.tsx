@@ -26,10 +26,7 @@ import {
   type ServicoDoOrganograma,
 } from "../../../api/organogramaClient";
 import { Button } from "../../../ui";
-import {
-  AvisoFlutuante,
-  type ConteudoDoAviso,
-} from "../../../ui/AvisoFlutuante";
+import { useAvisoDoSistema } from "../../../ui/avisos";
 import {
   IconeEditar,
   IconeTelaCheia,
@@ -114,7 +111,7 @@ function QuadroDoOrganograma({ servico, podeEditar }: OrganogramaAbaProps) {
   const [estado, setEstado] = useState<Estado>({ tipo: "carregando" });
   const [editando, setEditando] = useState(false);
   const [telaCheia, setTelaCheia] = useState(false);
-  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const { setAviso, avisoLocal } = useAvisoDoSistema();
   const [seletorDe, setSeletorDe] = useState<PessoaDoOrganogramaApi | null>(
     null,
   );
@@ -128,14 +125,17 @@ function QuadroDoOrganograma({ servico, podeEditar }: OrganogramaAbaProps) {
   const cancelarDaLigacaoRef = useRef<HTMLButtonElement | null>(null);
   const fluxo = useReactFlow();
 
-  const avisar = useCallback((titulo: string, tom?: "erro") => {
-    contadorDeAvisos.current += 1;
-    setAviso({
-      id: contadorDeAvisos.current,
-      titulo,
-      ...(tom ? { tom } : {}),
-    });
-  }, []);
+  const avisar = useCallback(
+    (titulo: string, tom?: "erro") => {
+      contadorDeAvisos.current += 1;
+      setAviso({
+        id: contadorDeAvisos.current,
+        titulo,
+        ...(tom ? { tom } : {}),
+      });
+    },
+    [setAviso],
+  );
 
   const carregar = useCallback(() => {
     setEstado({ tipo: "carregando" });
@@ -548,7 +548,7 @@ function QuadroDoOrganograma({ servico, podeEditar }: OrganogramaAbaProps) {
         onSalvar={(gestorId) => void salvarGestorDoSeletor(gestorId)}
         onFechar={() => setSeletorDe(null)}
       />
-      <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
+      {avisoLocal}
     </section>
   );
 }

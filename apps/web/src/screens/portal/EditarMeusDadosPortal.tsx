@@ -8,6 +8,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Button, FormField, StatusBadge } from "../../components";
 import { ListaDeEscolha } from "../../ui";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import {
   consultarCep,
   ErroDoPortal,
@@ -200,6 +201,15 @@ export function mudancasDe(
 }
 
 export function EditarMeusDadosPortal() {
+  // T247 (AJ-24): a tela montada sozinha (testes) ganha o próprio provedor.
+  return (
+    <GarantirAvisos>
+      <EditarMeusDadosPortalInterno />
+    </GarantirAvisos>
+  );
+}
+
+function EditarMeusDadosPortalInterno() {
   // Os dados e a foto da conta saem juntos (sem cascata).
   const carga = useCarga(obterDados);
   const foto = useFotoDaConta();
@@ -242,6 +252,7 @@ function Formulario({
   const [erros, setErros] = useState<Partial<Record<string, string>>>({});
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviado, setEnviado] = useState(false);
+  const avisar = useAvisar();
   const base = useId();
   const [buscaDoCep, setBuscaDoCep] = useState<{
     texto: string;
@@ -251,7 +262,14 @@ function Formulario({
   } | null>(null);
   const cepBuscado = useRef<string>(somenteDigitos(inicial.cep));
 
-  useEffect(() => setValores(inicial), [inicial]);
+  // Só quando o cadastro é relido: na montagem os valores já são os iniciais,
+  // e repor aqui apagaria o que a pessoa digitou assim que a tela apareceu.
+  const inicialAplicado = useRef(inicial);
+  useEffect(() => {
+    if (inicialAplicado.current === inicial) return;
+    inicialAplicado.current = inicial;
+    setValores(inicial);
+  }, [inicial]);
 
   // A seção pedida por "Seu cadastro" (Meus dados) recebe o foco.
   useEffect(() => {
@@ -338,6 +356,9 @@ function Formulario({
       await pedirAlteracao(mudancas);
       setEnviado(true);
       setAviso(null);
+      // T247 (AJ-24): êxito no aviso flutuante (sobrevive à volta a Meus
+      // dados).
+      avisar("Pedido enviado ao RH.");
       // Pedido feito: nada fica pendente; volta a Meus dados.
       window.setTimeout(() => navegar("dados"), 0);
     } catch (e) {
@@ -829,7 +850,7 @@ function Formulario({
       <div className="editar-dados__rodape">
         <p className="editar-dados__estado" role="status">
           {enviado
-            ? "Pedido enviado ao RH."
+            ? ""
             : aviso
               ? aviso
               : quantas > 0
@@ -904,29 +925,26 @@ function LinhaDaFoto({ foto }: { readonly foto: FotoDaConta }) {
   const { perfil } = usePortal();
   const entrada = useRef<HTMLInputElement | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const [mensagem, setMensagem] = useState<{
-    texto: string;
-    erro: boolean;
-  } | null>(null);
+  // Só as falhas; o êxito vai ao aviso flutuante.
+  const [falha, setFalha] = useState<string | null>(null);
+  const avisar = useAvisar();
   const idAjuda = useId();
 
   async function trocar(arquivo: File) {
     const problema = conferirFoto(arquivo);
     if (problema) {
-      setMensagem({ texto: problema, erro: true });
+      setFalha(problema);
       return;
     }
     setOcupado(true);
-    setMensagem(null);
+    setFalha(null);
     try {
       await enviarFotoPropria(arquivo, foto.perfilAtualizadoEm);
       foto.recarregar();
-      setMensagem({ texto: "Foto atualizada.", erro: false });
+      // T247 (AJ-24): êxito no aviso flutuante.
+      avisar("Foto atualizada.");
     } catch {
-      setMensagem({
-        texto: "Não foi possível trocar a foto. Tente outra imagem.",
-        erro: true,
-      });
+      setFalha("Não foi possível trocar a foto. Tente outra imagem.");
     } finally {
       setOcupado(false);
       if (entrada.current) entrada.current.value = "";
@@ -935,16 +953,14 @@ function LinhaDaFoto({ foto }: { readonly foto: FotoDaConta }) {
 
   async function remover() {
     setOcupado(true);
-    setMensagem(null);
+    setFalha(null);
     try {
       await removerFotoPropria(foto.perfilAtualizadoEm);
       foto.recarregar();
-      setMensagem({ texto: "Foto removida.", erro: false });
+      // T247 (AJ-24): êxito no aviso flutuante.
+      avisar("Foto removida.");
     } catch {
-      setMensagem({
-        texto: "Não foi possível remover a foto agora.",
-        erro: true,
-      });
+      setFalha("Não foi possível remover a foto agora.");
     } finally {
       setOcupado(false);
     }
@@ -1000,16 +1016,9 @@ function LinhaDaFoto({ foto }: { readonly foto: FotoDaConta }) {
             </Button>
           ) : null}
         </div>
-        {mensagem ? (
-          <p
-            className={
-              mensagem.erro
-                ? "editar-dados__cep editar-dados__cep--erro"
-                : "editar-dados__cep"
-            }
-            role={mensagem.erro ? "alert" : "status"}
-          >
-            {mensagem.texto}
+        {falha ? (
+          <p className="editar-dados__cep editar-dados__cep--erro" role="alert">
+            {falha}
           </p>
         ) : null}
       </div>

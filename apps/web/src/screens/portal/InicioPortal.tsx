@@ -27,6 +27,7 @@ import {
   IconeAvancar,
   IconeBolo,
   IconeCalendario,
+  IconeFolha,
   IconePerfil,
   IconePesquisas,
   IconeSucesso,
@@ -64,6 +65,21 @@ export function pendenciasDoInicio(
       acao: "Responder",
       tela: "pesquisas",
       icone: IconePesquisas,
+    });
+  }
+  const aConfirmar = p.holeritesAConfirmar ?? 0;
+  if (aConfirmar > 0) {
+    lista.push({
+      chave: "holerites",
+      titulo: plural(
+        aConfirmar,
+        "holerite para confirmar",
+        "holerites para confirmar",
+      ),
+      texto: "O RH pediu que você confirme o recebimento.",
+      acao: "Confirmar",
+      tela: "holerite",
+      icone: IconeFolha,
     });
   }
   if (p.pedidosEmAberto > 0) {

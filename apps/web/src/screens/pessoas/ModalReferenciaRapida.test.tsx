@@ -1,8 +1,8 @@
 /**
  * T180 — o modal do cadastro rápido de Departamento, Cargo e Unidade.
  *
- * Prende o que a decisão de 2026-10-23 exige do modal em si: só código e
- * nome, código em maiúsculas e no padrão do contrato, validação local antes
+ * Prende o que a decisão de 2026-10-23 exige do modal em si — desde a T247
+ * (AJ-06), só o nome (o código é gerado no servidor) —: validação local antes
  * de enviar, a empresa ativa no corpo, toda recusa DENTRO do modal (sem
  * fechá-lo) e a trava contra duplo envio. O que acontece na admissão em volta
  * (seletor, foco de volta, dados preservados) está em
@@ -94,13 +94,11 @@ function montar(
 }
 
 const dialogo = () => screen.getByRole("dialog");
-const codigo = () => within(dialogo()).getByLabelText(/^Código/);
 const nome = () => within(dialogo()).getByLabelText(/^Nome/);
 const cadastrar = () =>
   within(dialogo()).getByRole("button", { name: /^(Cadastrar|Cadastrando…)$/ });
 
-function preencher(valorCodigo: string, valorNome: string) {
-  fireEvent.change(codigo(), { target: { value: valorCodigo } });
+function preencher(valorNome: string) {
   fireEvent.change(nome(), { target: { value: valorNome } });
 }
 
@@ -119,15 +117,15 @@ describe("T180 — modal de cadastro rápido", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("só Código e Nome, ambos obrigatórios; foco inicial no Código", () => {
+  it("T247 (AJ-06) — só o Nome, obrigatório e com o foco inicial; sem Código", () => {
     montar();
     const campos = within(dialogo()).getAllByRole("textbox");
-    expect(campos).toHaveLength(2);
-    expect(codigo()).toHaveFocus();
-    expect(codigo()).toHaveAttribute("aria-required", "true");
+    expect(campos).toHaveLength(1);
+    expect(nome()).toHaveFocus();
     expect(nome()).toHaveAttribute("aria-required", "true");
-    expect(codigo()).toHaveAccessibleDescription(
-      "Letras maiúsculas, números e _ (2 a 32 caracteres). Não pode ser alterado depois.",
+    expect(within(dialogo()).queryByLabelText(/Código/)).toBeNull();
+    expect(dialogo()).toHaveAccessibleDescription(
+      "Só o nome, na empresa ativa. A admissão em edição continua como está.",
     );
     // Nada de CBO, salário, descrição, hierarquia ou responsáveis.
     for (const proibido of [
@@ -142,15 +140,9 @@ describe("T180 — modal de cadastro rápido", () => {
     }
   });
 
-  it("converte o código para maiúsculas ao digitar", () => {
-    montar();
-    fireEvent.change(codigo(), { target: { value: "dep_novo1" } });
-    expect(codigo()).toHaveValue("DEP_NOVO1");
-  });
-
   it("Escape e Cancelar fecham sem chamar o servidor", () => {
     const { onFechar } = montar();
-    preencher("DEP_X", "Algum nome");
+    preencher("Algum nome");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onFechar).toHaveBeenCalledTimes(1);
     fireEvent.click(
@@ -161,52 +153,33 @@ describe("T180 — modal de cadastro rápido", () => {
   });
 
   it.each([
-    ["", "Nome", "Código é obrigatório.", "codigo"],
-    [
-      "A-1",
-      "Nome",
-      "Código deve conter apenas letras maiúsculas, dígitos e _ (2 a 32 caracteres).",
-      "codigo",
-    ],
-    [
-      "A",
-      "Nome",
-      "Código deve conter apenas letras maiúsculas, dígitos e _ (2 a 32 caracteres).",
-      "codigo",
-    ],
-    ["DEP_OK", "   ", "Nome é obrigatório.", "nome"],
-    [
-      "DEP_OK",
-      "n".repeat(161),
-      "Nome deve ter no máximo 160 caracteres.",
-      "nome",
-    ],
+    ["", "Nome é obrigatório."],
+    ["   ", "Nome é obrigatório."],
+    ["n".repeat(161), "Nome deve ter no máximo 160 caracteres."],
   ] as const)(
-    "código %j e nome inválidos: nenhuma chamada, erro no campo e foco nele",
-    (valorCodigo, valorNome, mensagem, campo) => {
+    "nome %j inválido: nenhuma chamada, erro no campo e foco nele",
+    (valorNome, mensagem) => {
       const { onFechar } = montar();
-      preencher(valorCodigo, valorNome);
+      preencher(valorNome);
       fireEvent.click(cadastrar());
       expect(criarDepartamento).not.toHaveBeenCalled();
-      const alvo = campo === "codigo" ? codigo() : nome();
-      expect(alvo).toHaveAttribute("aria-invalid", "true");
-      expect(alvo).toHaveAccessibleDescription(
+      expect(nome()).toHaveAttribute("aria-invalid", "true");
+      expect(nome()).toHaveAccessibleDescription(
         expect.stringContaining(mensagem),
       );
-      expect(alvo).toHaveFocus();
+      expect(nome()).toHaveFocus();
       expect(onFechar).not.toHaveBeenCalled();
     },
   );
 
   it.each(["departamento", "cargo", "unidade"] as const)(
-    "%s: envia código e nome aparados com a empresa ativa e devolve o criado",
+    "%s: envia só o nome aparado com a empresa ativa (sem código) e devolve o criado",
     async (tipo) => {
       const { onCriada, onFechar } = montar(tipo);
-      preencher(" ref_nova ", "  Referência Sintética  ");
+      preencher("  Referência Sintética  ");
       fireEvent.click(cadastrar());
       await vi.waitFor(() => expect(onCriada).toHaveBeenCalledTimes(1));
       expect(CLIENTES[tipo]).toHaveBeenCalledWith({
-        codigo: "REF_NOVA",
         nome: "Referência Sintética",
         empresaId: EMPRESA_ID,
       });
@@ -224,7 +197,7 @@ describe("T180 — modal de cadastro rápido", () => {
       }),
     );
     const { onCriada, onFechar } = montar();
-    preencher("DEP_NOVO", "Departamento Sintético");
+    preencher("Departamento Sintético");
     fireEvent.click(cadastrar());
     fireEvent.click(cadastrar());
     expect(criarDepartamento).toHaveBeenCalledTimes(1);
@@ -242,32 +215,51 @@ describe("T180 — modal de cadastro rápido", () => {
     expect(onCriada).toHaveBeenCalledTimes(1);
   });
 
-  it("409: erro no campo Código, foco nele, modal aberto e dados mantidos", async () => {
-    vi.mocked(criarDepartamento).mockRejectedValue(recusa(409));
-    const { onFechar, onCriada, onRecarregar } = montar();
-    preencher("DEP_REPETIDO", "Departamento Sintético");
-    fireEvent.click(cadastrar());
-    await vi.waitFor(() =>
-      expect(codigo()).toHaveAccessibleDescription(
-        expect.stringContaining("Este código já está em uso nesta empresa."),
-      ),
-    );
-    expect(codigo()).toHaveAttribute("aria-invalid", "true");
-    expect(codigo()).toHaveFocus();
-    expect(codigo()).toHaveValue("DEP_REPETIDO");
-    expect(nome()).toHaveValue("Departamento Sintético");
-    expect(dialogo()).toBeInTheDocument();
-    expect(onFechar).not.toHaveBeenCalled();
-    expect(onCriada).not.toHaveBeenCalled();
-    expect(onRecarregar).not.toHaveBeenCalled();
-  });
-
   it.each([
     [
-      "400",
-      () => recusa(400),
-      "O servidor recusou os dados. Revise código e nome.",
+      "departamento",
+      "nome_em_uso",
+      "Já existe um departamento ativo com este nome. Escolha o existente no seletor.",
     ],
+    [
+      "unidade",
+      "nome_em_uso",
+      "Já existe uma unidade ativa com este nome. Escolha a existente no seletor.",
+    ],
+    [
+      "cargo",
+      "nome_inativo",
+      "Já existe um cargo inativo com este nome, e nada foi criado. A reativação é feita na Estrutura.",
+    ],
+    [
+      "departamento",
+      "codigo_indisponivel",
+      "Não há código automático livre para este nome, e nada foi criado. Use outro nome.",
+    ],
+  ] as const)(
+    "T247 (AJ-06) — %s, 409 %s: erro no Nome, foco nele, modal aberto e nome mantido",
+    async (tipo, motivo, mensagem) => {
+      vi.mocked(CLIENTES[tipo]).mockRejectedValue(recusa(409, motivo));
+      const { onFechar, onCriada, onRecarregar } = montar(tipo);
+      preencher("Referência Repetida");
+      fireEvent.click(cadastrar());
+      await vi.waitFor(() =>
+        expect(nome()).toHaveAccessibleDescription(
+          expect.stringContaining(mensagem),
+        ),
+      );
+      expect(nome()).toHaveAttribute("aria-invalid", "true");
+      expect(nome()).toHaveFocus();
+      expect(nome()).toHaveValue("Referência Repetida");
+      expect(dialogo()).toBeInTheDocument();
+      expect(onFechar).not.toHaveBeenCalled();
+      expect(onCriada).not.toHaveBeenCalled();
+      expect(onRecarregar).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["400", () => recusa(400), "O servidor recusou os dados. Revise o nome."],
     [
       "403 csrf_invalido",
       () => recusa(403, "csrf_invalido"),
@@ -298,12 +290,12 @@ describe("T180 — modal de cadastro rápido", () => {
     async (_caso, erro, mensagem) => {
       vi.mocked(criarDepartamento).mockRejectedValue(erro());
       const { onFechar, onRecarregar } = montar();
-      preencher("DEP_NOVO", "Departamento Sintético");
+      preencher("Departamento Sintético");
       fireEvent.click(cadastrar());
       const alerta = await within(dialogo()).findByRole("alert");
       expect(alerta).toHaveTextContent(mensagem);
       expect(dialogo()).toBeInTheDocument();
-      expect(codigo()).toHaveValue("DEP_NOVO");
+      expect(nome()).toHaveValue("Departamento Sintético");
       expect(onFechar).not.toHaveBeenCalled();
       expect(onRecarregar).not.toHaveBeenCalled();
     },
@@ -317,7 +309,7 @@ describe("T180 — modal de cadastro rápido", () => {
     async (tipo, msg) => {
       vi.mocked(CLIENTES[tipo]).mockRejectedValue(recusa(403));
       montar(tipo);
-      preencher("REF_NOVA", "Referência Sintética");
+      preencher("Referência Sintética");
       fireEvent.click(cadastrar());
       expect(await within(dialogo()).findByRole("alert")).toHaveTextContent(
         msg,
@@ -334,7 +326,7 @@ describe("T180 — modal de cadastro rápido", () => {
     async (_caso, erro) => {
       vi.mocked(criarCargo).mockRejectedValue(erro());
       const { onFechar, onRecarregar } = montar("cargo");
-      preencher("CAR_NOVO", "Cargo Sintético");
+      preencher("Cargo Sintético");
       fireEvent.click(cadastrar());
       await waitFor(() =>
         expect(within(dialogo()).getByRole("alert")).toHaveTextContent(
@@ -344,7 +336,6 @@ describe("T180 — modal de cadastro rápido", () => {
       expect(onRecarregar).toHaveBeenCalledWith("cargo");
       expect(onFechar).not.toHaveBeenCalled();
       // O que foi digitado fica.
-      expect(codigo()).toHaveValue("CAR_NOVO");
       expect(nome()).toHaveValue("Cargo Sintético");
     },
   );
@@ -361,7 +352,7 @@ describe("T180 — modal de cadastro rápido", () => {
           concluir = r;
         }),
     );
-    preencher("CAR_NOVO", "Cargo Sintético");
+    preencher("Cargo Sintético");
     fireEvent.click(cadastrar());
     const alerta = await within(dialogo()).findByRole("alert");
     expect(alerta).toHaveTextContent(
@@ -382,25 +373,25 @@ describe("T180 — modal de cadastro rápido", () => {
     async (_caso, recarga) => {
       vi.mocked(criarUnidade).mockRejectedValue(recusa(503));
       const { onFechar } = montar("unidade", recarga);
-      preencher("UNI_NOVA", "Unidade Sintética");
+      preencher("Unidade Sintética");
       fireEvent.click(cadastrar());
       await waitFor(() =>
         expect(within(dialogo()).getByRole("alert")).toHaveTextContent(
-          "Não foi possível confirmar se o cadastro foi feito, e a lista não pôde ser atualizada. Confira o seletor antes de tentar de novo: se o código já estiver em uso, o aviso aparece no campo.",
+          "Não foi possível confirmar se o cadastro foi feito, e a lista não pôde ser atualizada. Confira o seletor antes de tentar de novo: se o nome já estiver em uso, o aviso aparece no campo.",
         ),
       );
       expect(within(dialogo()).getByRole("alert")).not.toHaveTextContent(
         /foi atualizada/,
       );
       expect(onFechar).not.toHaveBeenCalled();
-      expect(codigo()).toHaveValue("UNI_NOVA");
+      expect(nome()).toHaveValue("Unidade Sintética");
     },
   );
 
   it("o resultado de uma recarga antiga não muda a mensagem de uma tentativa nova", async () => {
     vi.mocked(criarDepartamento)
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockRejectedValueOnce(recusa(409));
+      .mockRejectedValueOnce(recusa(409, "nome_em_uso"));
     let concluir: (atualizada: boolean) => void = () => undefined;
     montar(
       "departamento",
@@ -409,21 +400,21 @@ describe("T180 — modal de cadastro rápido", () => {
           concluir = r;
         }),
     );
-    preencher("DEP_NOVO", "Departamento Sintético");
+    preencher("Departamento Sintético");
     fireEvent.click(cadastrar());
     await within(dialogo()).findByRole("alert");
     // Nova tentativa: o servidor já tinha gravado e responde 409.
     fireEvent.click(cadastrar());
     await waitFor(() =>
-      expect(codigo()).toHaveAccessibleDescription(
-        /Este código já está em uso nesta empresa\./,
+      expect(nome()).toHaveAccessibleDescription(
+        /Já existe um departamento ativo com este nome\./,
       ),
     );
     await act(async () => concluir(false));
     // Só o erro do campo (que também é alerta); nada sobre a lista.
     expect(dialogo()).not.toHaveTextContent(/lista/);
-    expect(codigo()).toHaveAccessibleDescription(
-      /Este código já está em uso nesta empresa\./,
+    expect(nome()).toHaveAccessibleDescription(
+      /Já existe um departamento ativo com este nome\./,
     );
   });
 
@@ -435,7 +426,7 @@ describe("T180 — modal de cadastro rápido", () => {
         concluir = r;
       });
     const { rerender, onFechar, onCriada } = montar("cargo", recarga);
-    preencher("CAR_NOVO", "Cargo Sintético");
+    preencher("Cargo Sintético");
     fireEvent.click(cadastrar());
     await within(dialogo()).findByRole("alert");
     fireEvent.click(
@@ -453,28 +444,30 @@ describe("T180 — modal de cadastro rápido", () => {
     await act(async () => concluir(true));
     expect(within(dialogo()).queryByRole("alert")).toBeNull();
     expect(dialogo()).not.toHaveTextContent(/lista/);
-    expect(codigo()).toHaveValue("");
+    expect(nome()).toHaveValue("");
   });
 
-  it("depois de uma recusa, corrigir o código limpa o erro do campo", async () => {
-    vi.mocked(criarDepartamento).mockRejectedValueOnce(recusa(409));
+  it("depois de uma recusa, corrigir o nome limpa o erro do campo", async () => {
+    vi.mocked(criarDepartamento).mockRejectedValueOnce(
+      recusa(409, "nome_em_uso"),
+    );
     montar();
-    preencher("DEP_REPETIDO", "Departamento Sintético");
+    preencher("Departamento Repetido");
     fireEvent.click(cadastrar());
     await vi.waitFor(() =>
-      expect(codigo()).toHaveAttribute("aria-invalid", "true"),
+      expect(nome()).toHaveAttribute("aria-invalid", "true"),
     );
-    fireEvent.change(codigo(), { target: { value: "DEP_OUTRO" } });
-    expect(codigo()).not.toHaveAttribute("aria-invalid");
+    fireEvent.change(nome(), { target: { value: "Departamento Outro" } });
+    expect(nome()).not.toHaveAttribute("aria-invalid");
   });
 });
 
 // ---------------------------------------------------------------------------
 // T189 (B1) — o que foi digitado aqui é edição pendente. Sem isto, uma troca
-// de empresa feita em outra aba descartava código e nome sem perguntar.
+// de empresa feita em outra aba descartava o nome sem perguntar.
 // ---------------------------------------------------------------------------
 
-describe("T189 (B1) — código ou nome digitados são edição pendente", () => {
+describe("T189 (B1) — o nome digitado é edição pendente", () => {
   function montarComRegistro(
     tipo: TipoReferenciaRapida | null = "departamento",
   ) {
@@ -500,7 +493,6 @@ describe("T189 (B1) — código ou nome digitados são edição pendente", () =>
         ),
     };
   }
-  const codigo = () => screen.getByLabelText(/^Código/);
   const nome = () => screen.getByLabelText(/^Nome/);
 
   it("aberto e vazio: nenhuma pendência", () => {
@@ -508,31 +500,23 @@ describe("T189 (B1) — código ou nome digitados são edição pendente", () =>
     expect(registro.obter().pendentes).toEqual([]);
   });
 
-  it("só o código preenchido: pendente", () => {
-    const { registro } = montarComRegistro();
-    fireEvent.change(codigo(), { target: { value: "DEP_X" } });
-    expect(registro.obter().pendentes).toEqual(["Cadastrar departamento"]);
+  it("nome preenchido: pendente; apagado, deixa de ser", () => {
+    const { registro } = montarComRegistro("unidade");
+    fireEvent.change(nome(), { target: { value: "Unidade Sintética" } });
+    expect(registro.obter().pendentes).toEqual(["Cadastrar unidade"]);
+    fireEvent.change(nome(), { target: { value: "" } });
+    expect(registro.obter().pendentes).toEqual([]);
   });
 
-  it("só o nome preenchido: pendente", () => {
+  it("só o nome do cargo preenchido: pendente", () => {
     const { registro } = montarComRegistro("cargo");
     fireEvent.change(nome(), { target: { value: "Cargo Sintético" } });
     expect(registro.obter().pendentes).toEqual(["Cadastrar cargo"]);
   });
 
-  it("código e nome preenchidos: pendente; apagados, deixa de ser", () => {
-    const { registro } = montarComRegistro("unidade");
-    fireEvent.change(codigo(), { target: { value: "UNI_X" } });
-    fireEvent.change(nome(), { target: { value: "Unidade Sintética" } });
-    expect(registro.obter().pendentes).toEqual(["Cadastrar unidade"]);
-    fireEvent.change(codigo(), { target: { value: "" } });
-    fireEvent.change(nome(), { target: { value: "" } });
-    expect(registro.obter().pendentes).toEqual([]);
-  });
-
   it("fechado, sai do registro", () => {
     const { registro, fechar } = montarComRegistro();
-    fireEvent.change(codigo(), { target: { value: "DEP_X" } });
+    fireEvent.change(nome(), { target: { value: "Departamento X" } });
     fechar();
     expect(registro.obter().pendentes).toEqual([]);
   });

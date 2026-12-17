@@ -20,6 +20,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { IconeDescer } from "../../ui/icones";
 
 export interface AcaoDoMenu {
   readonly id: string;
@@ -68,6 +69,7 @@ export function MenuDeAcoes({
   acoes,
   nome,
   icone,
+  texto,
   classe,
 }: {
   /** "Quadro de colaboradores" → botão "Ações: Quadro de colaboradores". */
@@ -77,6 +79,8 @@ export function MenuDeAcoes({
   readonly nome?: string;
   /** T214 — o ícone do botão, no lugar das reticências. */
   readonly icone?: ReactNode;
+  /** T258 — texto à vista: o botão vira um secundário com seta. */
+  readonly texto?: string;
   /** T214 — classe a mais na raiz (posição do botão na barra). */
   readonly classe?: string;
 }) {
@@ -183,7 +187,11 @@ export function MenuDeAcoes({
       <button
         ref={botaoRef}
         type="button"
-        className="dashboard__botao-acoes"
+        className={
+          texto === undefined
+            ? "dashboard__botao-acoes"
+            : "evolli-button evolli-button--secondary"
+        }
         aria-haspopup="menu"
         aria-expanded={aberto}
         aria-controls={aberto ? idDoMenu : undefined}
@@ -203,7 +211,14 @@ export function MenuDeAcoes({
             <circle cx="14.5" cy="9" r="1.6" />
           </svg>
         )}
-        <span className="dashboard__so-leitor">{nomeDoMenu}</span>
+        {texto === undefined ? (
+          <span className="dashboard__so-leitor">{nomeDoMenu}</span>
+        ) : (
+          <>
+            {texto}
+            <IconeDescer tamanho={14} />
+          </>
+        )}
       </button>
       {aberto ? (
         <div

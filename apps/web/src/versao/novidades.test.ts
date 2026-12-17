@@ -50,6 +50,42 @@ describe("NOVIDADES", () => {
     }
   });
 
+  it("T247 — a v1.1.0 traz os ajustes do RH e os módulos que faltavam", () => {
+    const v = NOVIDADES[0]!;
+    expect(v.versao).toBe("1.1.0");
+    expect(v.data).toBe("2026-12-15");
+    const texto = [v.resumo, ...v.impactos].join(" ");
+    for (const modulo of [
+      "Recrutamento",
+      "Organograma",
+      "Calendário",
+      "Estrutura organizacional",
+      "Suporte",
+      "Roadmap",
+      "Permissões de acesso",
+      "modelos de e-mail",
+      "convites pendentes",
+      "senha",
+      "animação",
+    ]) {
+      expect(texto, modulo).toContain(modulo);
+    }
+    // Ajustes do RH em linguagem de quem usa (sem códigos AJ-xx).
+    for (const ajuste of [
+      "Em admissão",
+      "auxílios não tributáveis",
+      "quitação eleitoral",
+      "Dashboard",
+      "Reserva Fiscal",
+      "aviso",
+    ]) {
+      expect(texto, ajuste).toContain(ajuste);
+    }
+    expect(texto).not.toMatch(/AJ-\d|T\d{3}/);
+    // Fora da main: não entram na lista.
+    expect(texto).not.toMatch(/folha de pagamento|ciclo de avalia/i);
+  });
+
   it("nenhuma menção a IA no conteúdo", () => {
     const texto = JSON.stringify(NOVIDADES);
     expect(texto).not.toMatch(/\bIA\b|intelig[êe]ncia artificial|\bAI\b/i);

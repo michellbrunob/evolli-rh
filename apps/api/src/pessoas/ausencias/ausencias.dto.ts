@@ -200,6 +200,18 @@ export class RegistrarAusenciaDto {
   @IsOptional()
   @IsBoolean()
   comunicarPorEmail?: boolean;
+
+  /**
+   * T258 — falta sem justificativa: desconta na folha (ausente: sim) e leva
+   * junto o descanso da semana (ausente: sim). Nos outros tipos, recusado.
+   */
+  @IsOptional()
+  @IsBoolean()
+  descontarNaFolha?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  descontarDsr?: boolean;
 }
 
 /**
@@ -256,6 +268,18 @@ export class AlterarAusenciaDto {
   @MaxLength(1000)
   @Matches(SEM_CONTROLE_COM_LINHA)
   observacao?: string;
+
+  /**
+   * T258 — falta sem justificativa: desconta na folha (ausente: sim) e leva
+   * junto o descanso da semana (ausente: sim). Nos outros tipos, recusado.
+   */
+  @IsOptional()
+  @IsBoolean()
+  descontarNaFolha?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  descontarDsr?: boolean;
 }
 
 /** T215 — recusar: o motivo é obrigatório (como a referência). */

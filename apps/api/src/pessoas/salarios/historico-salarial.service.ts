@@ -36,6 +36,11 @@ export interface HistoricoSalarial {
   /** Do contrato, para o líquido estimado da tela. */
   dependentesIrrf: number | null;
   pensaoAlimenticiaPercentual: string | null;
+  /** T247 (AJ-13) — auxílios não tributáveis do contrato, para o salário final. */
+  auxilioMobilidade: string | null;
+  auxilioEducacao: string | null;
+  auxilioAlimentacao: string | null;
+  auxilioHomeOffice: string | null;
   /**
    * Da mais nova para a mais antiga; a vigente é a mais nova que já começou
    * (numa admissão futura, nenhuma).
@@ -297,7 +302,14 @@ export class HistoricoSalarialService {
       }),
       db.contratoVinculo.findUnique({
         where: { vinculoId: principal.id },
-        select: { dependentesIrrf: true, pensaoAlimenticiaPercentual: true },
+        select: {
+          dependentesIrrf: true,
+          pensaoAlimenticiaPercentual: true,
+          auxilioMobilidade: true,
+          auxilioEducacao: true,
+          auxilioAlimentacao: true,
+          auxilioHomeOffice: true,
+        },
       }),
       db.alocacaoOrganizacional.findFirst({
         where: { vinculoId: principal.id, cargoId: { not: null } },
@@ -325,6 +337,10 @@ export class HistoricoSalarialService {
       dependentesIrrf: contrato?.dependentesIrrf ?? null,
       pensaoAlimenticiaPercentual:
         contrato?.pensaoAlimenticiaPercentual?.toFixed(2) ?? null,
+      auxilioMobilidade: contrato?.auxilioMobilidade?.toFixed(2) ?? null,
+      auxilioEducacao: contrato?.auxilioEducacao?.toFixed(2) ?? null,
+      auxilioAlimentacao: contrato?.auxilioAlimentacao?.toFixed(2) ?? null,
+      auxilioHomeOffice: contrato?.auxilioHomeOffice?.toFixed(2) ?? null,
       alteracoes: montarLinhaDoTempo(linhas, hojeEmSaoPaulo()),
     };
   }

@@ -70,6 +70,11 @@ export interface RegistrarContratoDto {
   registroProfissional?: string | null;
   dependentesIrrf?: number | null;
   pensaoAlimenticiaPercentual?: string | null;
+  /** T247 (AJ-13) — auxílios não tributáveis, em reais com ponto. */
+  auxilioMobilidade?: string | null;
+  auxilioEducacao?: string | null;
+  auxilioAlimentacao?: string | null;
+  auxilioHomeOffice?: string | null;
   matricula?: string | null;
 }
 

@@ -129,11 +129,14 @@ describe("TiposDeDocumentoDaEmpresa (T217) — 6ª revisão", () => {
       montar();
       const janela = await pedirArquivar("Laudo");
       fireEvent.click(within(janela).getByRole("button", { name: "Arquivar" }));
+      // T247 (AJ-24): êxito no aviso flutuante.
       expect(
-        await screen.findByText(
-          "Laudo: arquivado. Os arquivos já enviados continuam na ficha.",
-        ),
-      ).toBeInTheDocument();
+        (
+          await screen.findByText(
+            "Laudo: arquivado. Os arquivos já enviados continuam na ficha.",
+          )
+        ).closest(".aviso-flutuante"),
+      ).not.toBeNull();
     });
     it("o aviso do tipo em texto não fala de arquivos", async () => {
       montar();

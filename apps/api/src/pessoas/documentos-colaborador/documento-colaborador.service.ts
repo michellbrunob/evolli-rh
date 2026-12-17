@@ -11,6 +11,7 @@ import {
   type CategoriaDocumentoColaborador,
   type EstadoVerificacaoDocumento,
   type LadoDocumento,
+  type TipoHolerite,
   type TipoVinculo,
 } from "@prisma/client";
 import { PrismaService } from "../../database/prisma.service";
@@ -117,6 +118,19 @@ const DOCUMENTO_COM_TIPO = {
   documento: { include: COM_TIPO },
   enviadaPor: AUTOR_DA_VERSAO,
 } as const;
+
+/** T258 — a publicação não vale mais: a transação inteira volta atrás. */
+class PublicacaoDesfeita extends Error {}
+
+/** T258 — o que a Folha confere e grava junto da versão do documento. */
+export interface PassosDaPublicacao {
+  /** Antes de tudo, com a trava da Folha: `false` desfaz a publicação. */
+  readonly antes: (tx: Prisma.TransactionClient) => Promise<boolean>;
+  readonly depois: (
+    tx: Prisma.TransactionClient,
+    versao: { documentoId: string; versaoId: string; numero: number },
+  ) => Promise<void>;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -360,9 +374,14 @@ export class DocumentoColaboradorService {
     {
       id: string;
       competencia: string;
+      /** T258 — mensal, 13º, férias… */
+      tipo: TipoHolerite;
       formato: string | null;
       disponivel: boolean;
       enviadoEm: string;
+      /** T258 — a empresa pediu que a pessoa confirme o recebimento. */
+      pedeConfirmacao: boolean;
+      confirmadoEm: string | null;
     }[]
   > {
     const linhas = await this.prisma.documentoColaborador.findMany({
@@ -372,21 +391,228 @@ export class DocumentoColaboradorService {
         removidoEm: null,
         categoria: "holerite",
       },
-      orderBy: { competencia: "desc" },
-      include: { versoes: { orderBy: { numero: "desc" }, take: 1 } },
+      orderBy: [{ competencia: "desc" }, { tipoHolerite: "asc" }],
+      include: {
+        versoes: {
+          orderBy: { numero: "desc" },
+          take: 1,
+          include: {
+            holerite: {
+              select: {
+                situacao: true,
+                pedirConfirmacao: true,
+                acoes: {
+                  where: { acao: "confirmou" },
+                  orderBy: { em: "asc" },
+                  take: 1,
+                  select: { em: true },
+                },
+              },
+            },
+          },
+        },
+      },
     });
     return linhas
       .filter((d) => d.versoes.length > 0 && d.competencia)
       .map((d) => {
         const v = d.versoes[0]!;
+        const daFolha =
+          v.holerite?.situacao === "no_portal" ? v.holerite : null;
         return {
           id: d.id,
           competencia: d.competencia!.toISOString().slice(0, 7),
+          tipo: d.tipoHolerite ?? "mensal",
           formato: v.formato,
           disponivel: v.estado === "aprovado" && v.chave !== null,
           enviadoEm: v.criadoEm.toISOString(),
+          pedeConfirmacao: daFolha?.pedirConfirmacao ?? false,
+          confirmadoEm: daFolha?.acoes[0]?.em.toISOString() ?? null,
         };
       });
+  }
+
+  /**
+   * T258 (entrega 7) — a pessoa confirma que recebeu o holerite. Só o que a
+   * Folha publicou com esse pedido; repetir devolve a mesma data.
+   */
+  async confirmarHoleritePeloPortal(
+    alvo: Alvo,
+    documentoId: string,
+    ctx: PessoasAuditContext,
+  ): Promise<{ confirmadoEm: string }> {
+    const { documento, atual } = await this.documentoAtivo(alvo, documentoId);
+    const holerite =
+      documento.categoria === "holerite"
+        ? await this.prisma.holerite.findFirst({
+            where: {
+              versaoDocumentoId: atual.id,
+              empresaId: alvo.empresaId,
+              colaboradorId: alvo.colaboradorId,
+              situacao: "no_portal",
+              pedirConfirmacao: true,
+            },
+            select: { id: true },
+          })
+        : null;
+    if (!holerite) throw new NotFoundException();
+    const em = await this.prisma.$transaction(async (tx) => {
+      const acao = await this.marcarNoHolerite(
+        tx,
+        alvo.empresaId,
+        holerite.id,
+        "confirmou",
+      );
+      if (acao.nova)
+        await this.auditoria.registrarMutacao(
+          tx,
+          ctx,
+          "portal_holerite_confirmado",
+          "folha_holerite",
+          holerite.id,
+          alvo.empresaId,
+        );
+      return acao.em;
+    });
+    return { confirmadoEm: em.toISOString() };
+  }
+
+  /** Só a primeira vez conta: abriu ou confirmou, uma linha de cada. */
+  private async marcarNoHolerite(
+    tx: Prisma.TransactionClient,
+    empresaId: string,
+    holeriteId: string,
+    acao: "abriu" | "confirmou",
+  ): Promise<{ nova: boolean; em: Date }> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`holerite-acao:${holeriteId}`}))`;
+    const ja = await tx.holeriteAcao.findFirst({
+      where: { holeriteId, acao },
+      orderBy: { em: "asc" },
+      select: { em: true },
+    });
+    if (ja) return { nova: false, em: ja.em };
+    const criada = await tx.holeriteAcao.create({
+      data: { holeriteId, empresaId, acao },
+      select: { em: true },
+    });
+    return { nova: true, em: criada.em };
+  }
+
+  /**
+   * T258 (entrega 7) — a Folha publica o PDF conferido no documento da
+   * pessoa: o primeiro do mês e tipo cria o documento; os seguintes são
+   * versões novas dele. Documento e situação do holerite mudam na MESMA
+   * transação; se a conferência deixou de valer, nada fica (o objeto é
+   * descartado) e volta `null`. Quem chama confere o acesso.
+   */
+  async publicarHolerite(
+    alvo: Alvo,
+    pedido: {
+      readonly bytes: Buffer;
+      readonly competencia: Date;
+      readonly tipo: TipoHolerite;
+      readonly nomeArquivo: string;
+    },
+    ctx: PessoasAuditContext,
+    passos: PassosDaPublicacao,
+  ): Promise<{ numero: number } | null> {
+    await this.tentarLimpezasPendentes(alvo.empresaId);
+    const conferido = conferir(() =>
+      conferirArquivoDoDocumento({
+        bytes: pedido.bytes,
+        tipoDeclarado: "application/pdf",
+        extensao: "pdf",
+      }),
+    );
+    const verificacao = await this.verificarAntesDeGravar(pedido.bytes);
+    if (verificacao.resultado === "reprovado")
+      throw new RecusaDeNegocioException("documento_nao_disponivel");
+    const versaoId = randomUUID();
+    // O documento do mês só é achado dentro da trava; o objeto nasce antes,
+    // com um id próprio no caminho (a versão guarda a chave inteira).
+    const novoId = randomUUID();
+    const chave = chaveDoDocumento(
+      alvo.empresaId,
+      alvo.colaboradorId,
+      novoId,
+      versaoId,
+    );
+    await this.gravarObjeto(alvo, chave, pedido.bytes, conferido);
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          if (!(await passos.antes(tx))) throw new PublicacaoDesfeita();
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`documento:${alvo.colaboradorId}:${alvo.empresaId}`}))`;
+          const existente = await tx.documentoColaborador.findFirst({
+            where: {
+              colaboradorId: alvo.colaboradorId,
+              empresaId: alvo.empresaId,
+              removidoEm: null,
+              categoria: "holerite",
+              competencia: pedido.competencia,
+              tipoHolerite: pedido.tipo,
+            },
+            include: { versoes: { orderBy: { numero: "desc" }, take: 1 } },
+          });
+          const documentoId = existente?.id ?? novoId;
+          const numero = (existente?.versoes[0]?.numero ?? 0) + 1;
+          if (!existente)
+            await tx.documentoColaborador.create({
+              data: {
+                id: documentoId,
+                empresaId: alvo.empresaId,
+                colaboradorId: alvo.colaboradorId,
+                categoria: "holerite",
+                competencia: pedido.competencia,
+                tipoHolerite: pedido.tipo,
+                criadoPorId: ctx.actor.id,
+              },
+            });
+          const criada = await this.criarVersao(tx, {
+            versaoId,
+            documentoId,
+            numero,
+            chave,
+            conferido,
+            verificacao,
+            chaveIdempotencia: undefined,
+            nomeOriginal: pedido.nomeArquivo,
+            alvo,
+            ctx,
+          });
+          await this.auditoria.registrarMutacao(
+            tx,
+            ctx,
+            existente
+              ? "pessoas_documento_colaborador_substituido"
+              : "pessoas_documento_colaborador_enviado",
+            "documento_colaborador",
+            documentoId,
+            alvo.empresaId,
+          );
+          await this.registrarResultado(tx, ctx, verificacao, criada);
+          await passos.depois(tx, { documentoId, versaoId, numero });
+          return { numero };
+        },
+        { timeout: 30_000, maxWait: 10_000 },
+      );
+    } catch (erro) {
+      await this.descartarObjeto(alvo, chave);
+      if (erro instanceof PublicacaoDesfeita) return null;
+      throw erro;
+    }
+  }
+
+  /** O que a Folha publicou só muda por ela (conferência e histórico). */
+  private async conferirForaDaFolha(
+    db: Prisma.TransactionClient | PrismaService,
+    documentoId: string,
+  ): Promise<void> {
+    const daFolha = await db.holerite.count({
+      where: { documentoId, situacao: "no_portal" },
+    });
+    if (daFolha > 0)
+      throw new RecusaDeNegocioException("documento_holerite_da_folha");
   }
 
   /** T224 — baixa um documento da própria pessoa (de outra: 404). */
@@ -395,7 +621,7 @@ export class DocumentoColaboradorService {
     documentoId: string,
     ctx: PessoasAuditContext,
   ): Promise<ArquivoBaixado> {
-    return this.baixarNoAlvo(alvo, documentoId, ctx);
+    return this.baixarNoAlvo(alvo, documentoId, ctx, true);
   }
 
   /**
@@ -448,6 +674,7 @@ export class DocumentoColaboradorService {
     alvo: Alvo,
     documentoId: string,
     ctx: PessoasAuditContext,
+    peloPortal = false,
   ): Promise<ArquivoBaixado> {
     const { documento, atual } = await this.documentoAtivo(alvo, documentoId);
     // Quarentena: só o aprovado sai. T217 (R1-06): valor em texto não tem
@@ -457,16 +684,26 @@ export class DocumentoColaboradorService {
     }
     const formato = atual.formato;
     const bytes = await this.lerObjeto(atual.chave);
+    // T258 — quem abriu o holerite que a Folha publicou (só pelo Portal).
+    const holerite =
+      peloPortal && documento.categoria === "holerite"
+        ? await this.prisma.holerite.findFirst({
+            where: { versaoDocumentoId: atual.id, situacao: "no_portal" },
+            select: { id: true },
+          })
+        : null;
     // Fail-safe: sem trilha gravada, nada é entregue.
-    await this.prisma.$transaction((tx) =>
-      this.auditoria.registrarNaTransacao(tx, ctx, {
+    await this.prisma.$transaction(async (tx) => {
+      await this.auditoria.registrarNaTransacao(tx, ctx, {
         action: "pessoas_documento_colaborador_baixado",
         resource: "documento_colaborador",
         resourceId: documento.id,
         empresaId: alvo.empresaId,
         result: "success",
-      }),
-    );
+      });
+      if (holerite)
+        await this.marcarNoHolerite(tx, alvo.empresaId, holerite.id, "abriu");
+    });
     return {
       bytes,
       tipo: TIPO_DO_FORMATO[formato],
@@ -637,6 +874,9 @@ export class DocumentoColaboradorService {
             tipoPersonalizadoId,
             lado,
             competencia,
+            // T258 — pela ficha entra o mensal; os outros tipos, pela Folha.
+            tipoHolerite:
+              identificacao.categoria === "holerite" ? "mensal" : null,
             // T224 — fora de "outros", o nome dado no Portal vai à parte
             // (o banco só aceita `nome_outros` em "outros").
             ...(identificacao.categoria !== "outros" &&
@@ -708,6 +948,7 @@ export class DocumentoColaboradorService {
     const alvo = await this.alvoDeEscrita(colaboradorId, "alter", ctx);
     await this.tentarLimpezasPendentes(alvo.empresaId);
     const { documento, atual } = await this.documentoAtivo(alvo, documentoId);
+    await this.conferirForaDaFolha(this.prisma, documentoId);
 
     let conferido: ArquivoConferido;
     try {
@@ -906,6 +1147,7 @@ export class DocumentoColaboradorService {
         data: { removidoEm: new Date(), removidoPorId: ctx.actor.id },
       });
       if (atualizados.count === 0) throw new NotFoundException();
+      await this.conferirForaDaFolha(tx, documentoId);
       await this.auditoria.registrarMutacao(
         tx,
         ctx,
@@ -1055,6 +1297,7 @@ export class DocumentoColaboradorService {
           removidoEm: null,
           categoria,
           competencia,
+          tipoHolerite: "mensal",
         },
         select: { id: true },
       });
@@ -1095,7 +1338,10 @@ export class DocumentoColaboradorService {
     // T224 — holerite: um por mês, sem os limites dos demais tipos.
     if (categoria === "holerite") return;
     const [total, naCategoria] = await Promise.all([
-      db.documentoColaborador.count({ where: base }),
+      // Os holerites (um por mês) não ocupam o limite dos documentos.
+      db.documentoColaborador.count({
+        where: { ...base, categoria: { not: "holerite" } },
+      }),
       db.documentoColaborador.count({ where: { ...base, ...doTipo } }),
     ]);
     if (naCategoria >= DOCUMENTOS_POR_CATEGORIA) {

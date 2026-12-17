@@ -26,6 +26,7 @@ import { VersaoModule } from "./versao/versao.module";
 import { CalendarioModule } from "./calendario/calendario.module";
 import { SuporteModule } from "./suporte/suporte.module";
 import { RoadmapModule } from "./roadmap/roadmap.module";
+import { FolhaModule } from "./folha/folha.module";
 import { ExportacoesModule } from "./exportacoes/exportacoes.module";
 
 @Module({
@@ -72,6 +73,7 @@ import { ExportacoesModule } from "./exportacoes/exportacoes.module";
     SuporteModule,
     // T241 — Roadmap: quadro do produto; o master técnico cura.
     RoadmapModule,
+    FolhaModule,
     ExportacoesModule,
     // T227 — a release em execução, para o aviso de versão nova.
     VersaoModule,

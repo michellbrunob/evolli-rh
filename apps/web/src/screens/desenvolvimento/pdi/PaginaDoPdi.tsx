@@ -20,10 +20,8 @@ import { ErroDoPdi } from "../../../api/pdiClient";
 import { Button } from "../../../components/Button";
 import { plural } from "../../../format/plural";
 import { diaCivilDeHoje } from "../../../format/data";
-import {
-  AvisoFlutuante,
-  type ConteudoDoAviso,
-} from "../../../ui/AvisoFlutuante";
+import { type ConteudoDoAviso } from "../../../ui/AvisoFlutuante";
+import { useAvisoDoSistema } from "../../../ui/avisos";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -175,7 +173,7 @@ export function PaginaDoPdi({
   }, [pdi, janelaInicial]);
   const [ocupado, setOcupado] = useState(false);
   const [erroDaJanela, setErroDaJanela] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const { setAviso, avisoLocal } = useAvisoDoSistema();
   const [anexarEm, setAnexarEm] = useState<PontoDoPdi | null>(null);
   const [removerAnexo, setRemoverAnexo] = useState<AnexoDoPdi | null>(null);
   const [excluirPonto, setExcluirPonto] = useState<PontoDoPdi | null>(null);
@@ -209,7 +207,7 @@ export function PaginaDoPdi({
 
   const avisar = useCallback(
     (a: Omit<ConteudoDoAviso, "id">) => setAviso({ ...a, id: Date.now() }),
-    [],
+    [setAviso],
   );
 
   /** T222 — o PDF do PDI, gerado no servidor (sem a nota privada). */
@@ -1071,7 +1069,7 @@ export function PaginaDoPdi({
         onAtualizar={atualizar}
         onAviso={avisar}
       />
-      <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
+      {avisoLocal}
     </div>
   );
 }

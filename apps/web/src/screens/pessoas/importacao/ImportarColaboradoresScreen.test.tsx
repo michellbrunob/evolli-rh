@@ -23,13 +23,15 @@ import {
   type AdmissaoRegistradaApi,
 } from "../../../api/colaboradoresClient";
 import {
+  ApiError as OrgApiError,
+  criarDepartamento,
   listarAreas,
   listarCentrosCusto,
   listarDepartamentos,
   listarEmpresasMulti,
   listarUnidades,
 } from "../../../api/organizacaoClient";
-import { listarCargos } from "../../../api/cargoClient";
+import { criarCargo, listarCargos } from "../../../api/cargoClient";
 import {
   consultarOrganograma,
   localizarGestorPorCpf,
@@ -53,6 +55,7 @@ vi.mock("../../../api/organizacaoClient", async (original) => ({
   ...(await original<typeof import("../../../api/organizacaoClient")>()),
   listarEmpresasMulti: vi.fn(),
   listarDepartamentos: vi.fn(),
+  criarDepartamento: vi.fn(),
   listarUnidades: vi.fn(),
   listarAreas: vi.fn(),
   listarCentrosCusto: vi.fn(),
@@ -65,6 +68,7 @@ vi.mock("../../../api/organogramaClient", async (original) => ({
 vi.mock("../../../api/cargoClient", async (original) => ({
   ...(await original<typeof import("../../../api/cargoClient")>()),
   listarCargos: vi.fn(),
+  criarCargo: vi.fn(),
 }));
 
 const CABECALHO =
@@ -222,7 +226,7 @@ describe("passo 1 — modelo e arquivo", () => {
     ).toHaveTextContent("Obrigatória");
     expect(
       within(colunas).getByRole("row", { name: /^Unidade/ }),
-    ).toHaveTextContent("Lotação (códigos)Opcional");
+    ).toHaveTextContent("LotaçãoOpcional");
     // Nenhuma coluna de empresa: a importação usa a empresa selecionada.
     expect(colunas).not.toHaveTextContent(/CNPJ|Empresa/);
     expect(await screen.findByText(/Empresa Alfa/)).toBeInTheDocument();
@@ -922,7 +926,7 @@ describe("T220 — modelo atual (em blocos)", () => {
       "CPFnão é um CPF válido",
     );
     expect(within(erros).getByRole("row", { name: /^7/ })).toHaveTextContent(
-      "Áreanão há área ativa com esse código no departamento informado",
+      "Áreanão há área ativa com esse código ou nome no departamento informado",
     );
     expect(erros).not.toHaveTextContent("600.000.006-56");
     expect(enviarAdmissao).not.toHaveBeenCalled();
@@ -1043,5 +1047,216 @@ describe("T230 — gestor direto na importação", () => {
     expect(
       screen.queryByRole("table", { name: "Avisos do gestor direto" }),
     ).toBeNull();
+  });
+});
+
+describe("T247 (AJ-01) — departamentos e cargos que ainda não existem", () => {
+  const COM_NOVOS =
+    "Ana Souza;clt;01/12/2026;15/05/1990;TRIBUTARIO;ANALISTA_TRIBUTARIO_JR;1.621,00;;";
+  const PELO_NOME =
+    "Bia Lima;clt;01/12/2026;20/03/1990;Administrativo;Vendedor;1.621,00;;";
+
+  beforeEach(() => {
+    vi.mocked(criarDepartamento).mockReset();
+    vi.mocked(criarCargo).mockReset();
+    vi.mocked(listarDepartamentos).mockResolvedValue(
+      paginado([{ ...dep("dep-adm", "ADM"), nome: "Administrativo" }]),
+    );
+  });
+
+  it("aceita o nome no lugar do código e lista o que falta, com nome editável", async () => {
+    await ateConferencia(COM_NOVOS, PELO_NOME);
+    const faltam = screen.getByRole("region", {
+      name: "Departamentos e cargos que ainda não existem",
+    });
+    expect(faltam).toHaveTextContent(
+      "A planilha usa 1 departamento e 2 cargos que ainda não existem em Empresa Alfa.",
+    );
+    expect(faltam).toHaveTextContent("Tributario");
+    expect(faltam).toHaveTextContent("Analista tributario jr");
+    expect(faltam).toHaveTextContent("Vendedor");
+    // O departamento pelo nome ("Administrativo") já existe: não falta.
+    expect(faltam).not.toHaveTextContent("Administrativo");
+  });
+
+  it("cria os que faltam com o nome conferido e confere a planilha de novo", async () => {
+    vi.mocked(criarDepartamento).mockImplementation(async (dto) => {
+      vi.mocked(listarDepartamentos).mockResolvedValue(
+        paginado([
+          { ...dep("dep-adm", "ADM"), nome: "Administrativo" },
+          { ...dep("dep-trib", "TRIBUTARIO"), nome: dto.nome },
+        ]),
+      );
+      return dep("dep-trib", "TRIBUTARIO") as never;
+    });
+    const criados: string[] = [];
+    vi.mocked(criarCargo).mockImplementation(async (dto) => {
+      criados.push(dto.codigo ?? "");
+      vi.mocked(listarCargos).mockResolvedValue(
+        paginado(
+          ["ANALISTA", ...criados].map((codigo) =>
+            dep(`car-${codigo}`, codigo),
+          ),
+        ),
+      );
+      return dep(`car-${dto.codigo}`, dto.codigo ?? "") as never;
+    });
+    await ateConferencia(COM_NOVOS, PELO_NOME);
+    expect(
+      screen.getByText("2 linhas lidas: 0 prontas para importar, 2 com erro."),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Criar 1 departamento e 2 cargos" }),
+    );
+    const janela = await screen.findByRole("dialog", {
+      name: "Criar 1 departamento e 2 cargos?",
+    });
+    const nome = within(janela).getByRole("textbox", {
+      name: "Nome do departamento TRIBUTARIO",
+    });
+    expect(nome).toHaveValue("Tributario");
+    fireEvent.change(nome, { target: { value: "Tributário" } });
+    await act(async () => {
+      fireEvent.click(
+        within(janela).getByRole("button", {
+          name: "Criar e conferir de novo",
+        }),
+      );
+    });
+    expect(criarDepartamento).toHaveBeenCalledWith({
+      codigo: "TRIBUTARIO",
+      nome: "Tributário",
+      empresaId: "emp-1",
+    });
+    expect(criarCargo).toHaveBeenNthCalledWith(1, {
+      codigo: "ANALISTA_TRIBUTARIO_JR",
+      nome: "Analista tributario jr",
+      empresaId: "emp-1",
+    });
+    expect(criarCargo).toHaveBeenNthCalledWith(2, {
+      codigo: "VENDEDOR",
+      nome: "Vendedor",
+      empresaId: "emp-1",
+    });
+    expect(
+      await screen.findByText(
+        "2 linhas lidas: 2 prontas para importar, nenhuma com erro.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", {
+        name: "Departamentos e cargos que ainda não existem",
+      }),
+    ).toBeNull();
+    expect(enviarAdmissao).not.toHaveBeenCalled();
+  });
+
+  it("nome vazio não deixa criar", async () => {
+    await ateConferencia(COM_NOVOS);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Criar 1 departamento e 1 cargo" }),
+    );
+    const janela = await screen.findByRole("dialog", {
+      name: "Criar 1 departamento e 1 cargo?",
+    });
+    fireEvent.change(
+      within(janela).getByRole("textbox", {
+        name: "Nome do cargo ANALISTA_TRIBUTARIO_JR",
+      }),
+      { target: { value: "  " } },
+    );
+    await act(async () => {
+      fireEvent.click(
+        within(janela).getByRole("button", {
+          name: "Criar e conferir de novo",
+        }),
+      );
+    });
+    expect(within(janela).getByRole("alert")).toHaveTextContent(
+      "Informe o nome de cada item.",
+    );
+    expect(criarDepartamento).not.toHaveBeenCalled();
+    expect(criarCargo).not.toHaveBeenCalled();
+  });
+
+  it("falha ao criar: diz qual item e o motivo, e os já criados não se repetem", async () => {
+    vi.mocked(criarDepartamento).mockResolvedValue(
+      dep("dep-trib", "TRIBUTARIO") as never,
+    );
+    vi.mocked(criarCargo).mockRejectedValueOnce(
+      new ApiError(403, "Sem permissão para criar cargos."),
+    );
+    await ateConferencia(COM_NOVOS);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Criar 1 departamento e 1 cargo" }),
+    );
+    const janela = await screen.findByRole("dialog", {
+      name: "Criar 1 departamento e 1 cargo?",
+    });
+    await act(async () => {
+      fireEvent.click(
+        within(janela).getByRole("button", {
+          name: "Criar e conferir de novo",
+        }),
+      );
+    });
+    expect(within(janela).getByRole("alert")).toHaveTextContent(
+      "Não foi possível criar o cargo Analista tributario jr: Sem permissão para criar cargos.",
+    );
+    vi.mocked(criarCargo).mockResolvedValueOnce(
+      dep("car-x", "ANALISTA_TRIBUTARIO_JR") as never,
+    );
+    await act(async () => {
+      fireEvent.click(
+        within(janela).getByRole("button", {
+          name: "Criar e conferir de novo",
+        }),
+      );
+    });
+    expect(criarDepartamento).toHaveBeenCalledTimes(1);
+    expect(criarCargo).toHaveBeenCalledTimes(2);
+    // A nova conferência termina antes do teste seguinte começar.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
+describe("T247 (AJ-03) — servidor instável ao consultar os cadastros", () => {
+  it("falha passageira: tenta de novo sozinha e chega à conferência", async () => {
+    vi.mocked(listarDepartamentos)
+      .mockRejectedValueOnce(new OrgApiError(500, "Erro interno."))
+      .mockResolvedValue(paginado([dep("dep-adm", "ADM")]));
+    await ateConferencia(ANA);
+    expect(
+      screen.getByText(
+        "1 linha lida: 1 pronta para importar, nenhuma com erro.",
+      ),
+    ).toBeInTheDocument();
+    expect(listarDepartamentos).toHaveBeenCalledTimes(2);
+  });
+
+  it("servidor fora do ar: depois das novas tentativas, diz que o servidor não respondeu", async () => {
+    vi.mocked(listarDepartamentos).mockRejectedValue(
+      new OrgApiError(503, "Indisponível."),
+    );
+    montar();
+    await escolherArquivo(planilha(ANA));
+    expect(
+      await screen.findByRole("alert", {}, { timeout: 5000 }),
+    ).toHaveTextContent(
+      "O servidor não respondeu ao consultar os cadastros da empresa. A planilha não foi alterada: aguarde um instante e tente de novo.",
+    );
+    expect(listarDepartamentos).toHaveBeenCalledTimes(3);
+  });
+
+  it("recusa do servidor (ex.: 403) não se repete e mantém a mensagem geral", async () => {
+    vi.mocked(listarDepartamentos).mockRejectedValue(
+      new OrgApiError(403, "Sem permissão."),
+    );
+    montar();
+    await escolherArquivo(planilha(ANA));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível ler o arquivo ou consultar os cadastros da empresa agora. Tente de novo.",
+    );
+    expect(listarDepartamentos).toHaveBeenCalledTimes(1);
   });
 });

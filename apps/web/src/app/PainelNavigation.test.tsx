@@ -58,6 +58,8 @@ describe("estrutura dos grupos", () => {
       "Dashboard",
       "Gestão de Pessoas",
       "Jornada",
+      // T258 — Folha de Pagamento (Remuneração › Folha de Pagamento).
+      "Folha de Pagamento",
       // T215 — Benefícios (Remuneração › Benefícios).
       "Benefícios",
       // T229 — Recrutamento (Vagas e Banco de talentos).
@@ -200,6 +202,8 @@ describe("o estado declarado bate com o código", () => {
     "importar-colaboradores":
       "src/screens/pessoas/importacao/ImportarColaboradoresScreen.tsx",
     beneficios: "src/screens/beneficios/BeneficiosModulo.tsx",
+    // T258 — Folha de Pagamento (`/v1/folha/*`).
+    "folha-de-pagamento": "src/screens/folha/FolhaModulo.tsx",
     // T216 — Pesquisas (lista, galeria, assistente e resultados).
     pesquisas: "src/screens/pesquisas/PesquisasModulo.tsx",
     // T234 — Calendário do RH (`/v1/calendario/*`).
@@ -791,12 +795,14 @@ describe("módulo, submenu e destino ativo (T159 — evolução visual)", () => 
     // T229 — Recrutamento também virou módulo. T234 — e o Calendário.
     // T236 — o Hub de Benefícios saiu do menu: sobram Folha, Suporte e
     // Roadmap em desenvolvimento. T238 — o Suporte virou módulo: sobram
-    // Folha e Roadmap. T241 — o Roadmap também: sobra a Folha.
+    // Folha e Roadmap. T241 — o Roadmap também: sobra a Folha. T258 — a
+    // Folha também virou módulo: nada em desenvolvimento.
     const modulosNoMenu = MENU_LATERAL.flatMap((secao) =>
       secao.entradas.filter((e) => e.tipo === "modulo"),
     ).length;
-    expect(modulosNoMenu).toBe(13);
-    expect(icones.length).toBe(modulosNoMenu - 1 + 1);
+    expect(modulosNoMenu).toBe(14);
+    // Administração do Sistema é só do master técnico: o rh não a vê.
+    expect(icones.length).toBe(modulosNoMenu - 1);
     for (const icone of icones) {
       expect(icone).toHaveAttribute("aria-hidden", "true");
       expect(icone).toHaveAttribute("focusable", "false");

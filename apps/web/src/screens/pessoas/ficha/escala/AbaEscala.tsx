@@ -50,10 +50,7 @@ import {
   type StatusVariant,
 } from "../../../../components";
 import { Sheet } from "../../../../ui";
-import {
-  AvisoFlutuante,
-  type ConteudoDoAviso,
-} from "../../../../ui/AvisoFlutuante";
+import { useAvisoDoSistema } from "../../../../ui/avisos";
 import {
   IconeCalendario,
   IconeMais,
@@ -307,7 +304,7 @@ export function AbaEscala({
 }: Props) {
   const [carga, setCarga] = useState<Carga>({ estado: "carregando" });
   const [gaveta, setGaveta] = useState<Gaveta>(null);
-  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const { setAviso, avisoLocal } = useAvisoDoSistema();
   const idTitulo = useId();
   const focarTitulo = useRef(false);
 
@@ -470,7 +467,7 @@ export function AbaEscala({
           </p>
         ) : null}
 
-        <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
+        {avisoLocal}
 
         {gaveta === "definir" || gaveta === "alterar" ? (
           <GavetaDoPadrao

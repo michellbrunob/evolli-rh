@@ -71,7 +71,7 @@ describe("T210 — Configurações › Aparência", () => {
     expect(
       within(nav).getByRole("link", { name: "Aparência" }),
     ).toHaveAttribute("aria-current", "page");
-    expect(within(grupo()).getAllByRole("radio")).toHaveLength(4);
+    expect(within(grupo()).getAllByRole("radio")).toHaveLength(5);
     expect(opcao(/^Verde Petróleo/)).toBeChecked();
     expect(opcao(/^Azul Institucional/)).not.toBeChecked();
     const cartao = opcao(/^Verde Petróleo/).closest("label")!;
@@ -99,9 +99,12 @@ describe("T210 — Configurações › Aparência", () => {
     );
     expect(atualizarAparenciaPropria).toHaveBeenCalledWith("evolli_claro");
     await act(async () => concluir({ ...ATOR, temaAparencia: "evolli_claro" }));
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Tema Evolli Claro aplicado e salvo na sua conta.",
-    );
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      screen
+        .getByText("Tema Evolli Claro aplicado e salvo na sua conta.")
+        .closest(".aviso-flutuante"),
+    ).not.toBeNull();
     expect(onContaAtualizada).toHaveBeenCalledWith(
       expect.objectContaining({ temaAparencia: "evolli_claro" }),
     );

@@ -238,6 +238,12 @@ describe("T224 — Pedir troca na escala", () => {
     expect(within(lista).getByText(/Equipe completa\./)).toBeInTheDocument();
     fireEvent.click(within(lista).getByRole("button", { name: /Cancelar/ }));
     await waitFor(() => expect(cancelarMeuPedido).toHaveBeenCalledWith("t1"));
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Pedido de troca cancelado.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("gaveta: erros por campo e envio", async () => {
@@ -273,6 +279,12 @@ describe("T224 — Pedir troca na escala", () => {
         mensagem: "Consulta sintética",
       }),
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Pedido enviado ao RH.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("recusa do servidor vira erro no campo", async () => {

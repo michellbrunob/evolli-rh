@@ -1,7 +1,7 @@
 /**
  * T227 — a conferência da versão publicada, a forma mais simples e confiável
- * de saber que saiu uma release nova: perguntar ao servidor
- * (`GET /v1/versao`) e comparar o identificador com o deste bundle.
+ * de saber que saiu uma release nova: ler o `versao.json` publicado (T261) e
+ * comparar o identificador com o deste bundle.
  *
  * ## Quando conferir
  *
@@ -17,8 +17,8 @@
  * ## Falha
  *
  * Falha de rede, status diferente de 200 ou resposta fora da forma não
- * mudam nada e não aparecem para ninguém. Servidor sem identificador
- * configurado (`releaseId: null`) também não: configuração incompleta não
+ * mudam nada e não aparecem para ninguém. Arquivo ausente ou sem
+ * identificador (`releaseId: null`) também não: publicação incompleta não
  * pode gerar aviso falso.
  *
  * ## Uma vez por sessão

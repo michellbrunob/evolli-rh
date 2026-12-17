@@ -280,6 +280,20 @@ export class PortalConvitesService {
     });
   }
 
+  /** T258 — a situação no Portal de cada pessoa ativa (Holerites). */
+  async situacoesDe(
+    empresaId: string,
+    colaboradorIds: readonly string[],
+  ): Promise<Map<string, SituacaoNoPortal>> {
+    if (colaboradorIds.length === 0) return new Map();
+    const pessoas = await this.situacoes(
+      this.prisma,
+      empresaId,
+      colaboradorIds,
+    );
+    return new Map(pessoas.map((p) => [p.colaboradorId, p.situacao]));
+  }
+
   async resumo(ctx: ContextoDoRh): Promise<ResumoDosConvites> {
     const empresaId = this.empresaDoRh(ctx);
     const pessoas = await this.situacoes(this.prisma, empresaId);

@@ -37,10 +37,7 @@ import {
   listarUnidades,
   type UnidadeOrganizacionalApi,
 } from "../../../api/organizacaoClient";
-import {
-  AvisoFlutuante,
-  type ConteudoDoAviso,
-} from "../../../ui/AvisoFlutuante";
+import { useAvisoDoSistema } from "../../../ui/avisos";
 import { Button, StatusBadge } from "../../../components";
 import {
   DropdownMenu,
@@ -589,12 +586,12 @@ export function QuadroDaEscalaScreen({
     foco: FocoDoPainel | null;
   } | null>(null);
   const pessoaDoPainel = useRef<PessoaDoQuadroApi | null>(null);
-  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const { setAviso, avisoLocal } = useAvisoDoSistema();
   // Na volta do "Aplicar modelo": o aviso do que foi aplicado.
   useEffect(() => {
     const texto = lerAvisoDoQuadro();
     if (texto) setAviso({ id: Date.now(), titulo: texto });
-  }, []);
+  }, [setAviso]);
   const [falha, setFalha] = useState<string | null>(null);
   const [ativa, setAtiva] = useState<string | null>(null);
   const [publicando, setPublicando] = useState(false);
@@ -2464,7 +2461,7 @@ export function QuadroDaEscalaScreen({
             onFechar={() => setVendoAvisos(false)}
           />
         ) : null}
-        <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
+        {avisoLocal}
         <GavetaDoQuadro
           aberta={gaveta}
           pessoas={todas}

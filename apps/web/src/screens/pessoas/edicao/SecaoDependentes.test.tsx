@@ -111,9 +111,12 @@ describe("SecaoDependentes (T215)", () => {
       telefone: null,
       email: null,
     });
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText("Dependente adicionado."),
-    ).toBeInTheDocument();
+      (await screen.findByText("Dependente adicionado.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
     expect(s.listar).toHaveBeenCalledTimes(2);
   });
 
