@@ -1217,7 +1217,7 @@ describe("T207 — Visão Geral: cards honestos (V-2) e Como calculamos (V-5)", 
     render(<Tela />);
     await lido();
     const card = bloco("Resumo do time");
-    const lista = card.querySelector("ul")!;
+    const lista = card.querySelector<HTMLElement>(".dashboard__indicadores")!;
     expect(
       within(lista)
         .getAllByRole("article")
@@ -1253,11 +1253,11 @@ describe("T207 — Visão Geral: cards honestos (V-2) e Como calculamos (V-5)", 
       .map((b) => b.textContent);
     // Todos com o botão "i" ao lado do título, como no quadro.
     expect(nomes).toEqual([
+      "iComo calculamos: pessoas hoje",
       "iComo calculamos: colaboradores ativos",
       "iComo calculamos: quadro de colaboradores",
       "iComo calculamos: distribuição do time",
       "iComo calculamos: tempo de casa",
-      "iComo calculamos: pessoas hoje",
     ]);
   });
 
@@ -1509,8 +1509,6 @@ describe("T207 — Visão Geral ampliada: ordem e quadro mensal", () => {
       "eNPS",
       "Quem é o time",
       "Tempo de casa",
-      "Pessoas hoje",
-      "Pessoas ativas por tipo de vínculo",
     ]);
   });
 
@@ -3938,6 +3936,8 @@ function indicadoresSinteticos() {
           ["Homens", 5, 45],
         ]),
         idadeMedia: com(33.4),
+        idadeMinima: 24,
+        idadeMaxima: 36,
         comNascimento: 11,
         piramide: [
           { rotulo: "Até 24", feminino: 3, masculino: null },
@@ -4178,8 +4178,10 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
     ).toHaveAttribute("aria-pressed", "true");
     expect(distribuicao).toHaveTextContent("Administrativo5 pessoas45%");
     expect(bloco("eNPS")).toHaveTextContent("40 pontos de eNPS");
-    expect(bloco("Quem é o time")).toHaveTextContent("Mulheres6 pessoas · 55%");
-    expect(bloco("Quem é o time")).toHaveTextContent("Idade média33 anos");
+    expect(bloco("Quem é o time")).toHaveTextContent("55%6 pessoasMulheres");
+    expect(bloco("Quem é o time")).toHaveTextContent(
+      "Idade média · de 24 a 3633 anos",
+    );
     expect(bloco("Tempo de casa")).toHaveTextContent(
       "2 anos em média · 2,3 anos na mediana",
     );
@@ -4772,9 +4774,10 @@ describe("T247 (AJ-29) — gráficos das outras abas no estilo novo", () => {
     expect(
       geracoes.querySelector(".dashboard__base-calculo"),
     ).toHaveTextContent("Sem data de nascimento: 2 pessoasVer quem falta");
+    // T264 — abre a lista de quem falta, não a listagem inteira.
     expect(
-      within(geracoes).getByRole("link", { name: /Ver quem falta/ }),
-    ).toHaveAttribute("href", "#/pessoas/colaboradores");
+      within(geracoes).getByRole("button", { name: /Ver quem falta/ }),
+    ).toHaveAttribute("aria-haspopup", "dialog");
     expect(
       bloco("Idade e gênero").querySelector(".dashboard__base-calculo"),
     ).toHaveTextContent("Calculado com 9 de 11 pessoasVer quem falta");
@@ -4866,5 +4869,337 @@ describe("T247 (AJ-29) — gráficos das outras abas no estilo novo", () => {
       enps.querySelector<HTMLElement>(".dashboard__barra-h-referencia")!.style
         .left,
     ).toBe("50%");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T264 — Quem é o time, Tempo de casa, Custo de pessoas e o topo do resumo
+
+const edicaoDaFicha = (id: string) =>
+  `#/pessoas/colaboradores/${id}/editar/dados-basicos`;
+
+describe("T264 — cards do time e o topo do resumo", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const FALTAM = [
+    {
+      colaboradorId: "11111111-1111-4111-8111-111111111111",
+      nome: "Pessoa Sintética Um",
+      cargo: "Analista",
+      departamento: "Operações",
+      faltam: ["nascimento", "sexo"],
+    },
+    {
+      colaboradorId: "22222222-2222-4222-8222-222222222222",
+      nome: "Pessoa Sintética Dois",
+      cargo: null,
+      departamento: null,
+      faltam: ["sexo"],
+    },
+  ];
+
+  /** Indicadores com o ajuste, e a rota de quem falta. */
+  function servidorComQuemFalta(
+    ajuste: (d: Sinteticos) => void = () => {},
+    quemFalta: () => Promise<Response> = () =>
+      Promise.resolve(
+        new Response(JSON.stringify({ ano: 2026, pessoas: FALTAM }), {
+          status: 200,
+        }),
+      ),
+  ) {
+    const dados = indicadoresSinteticos();
+    dados.indicadores.retrato.sexo = dist(
+      [
+        ["Mulheres", 5, 45],
+        ["Homens", 4, 36],
+      ],
+      ["Não informado", 2, 18],
+    );
+    dados.indicadores.retrato.comNascimento = 10;
+    ajuste(dados);
+    const pedido = vi.fn((url: unknown) => {
+      const u = String(url);
+      if (u.includes("/v1/dashboard/quem-falta")) return quemFalta();
+      if (u.includes("/v1/dashboard/indicadores"))
+        return Promise.resolve(
+          new Response(JSON.stringify(dados), { status: 200 }),
+        );
+      return new Promise<Response>(() => {});
+    });
+    vi.stubGlobal("fetch", pedido);
+    return pedido;
+  }
+
+  it("Quem é o time: um ponto por pessoa, com forma por grupo, e a legenda com %", async () => {
+    servidorComQuemFalta();
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Quem é o time");
+    expect(b).toHaveTextContent("Cada ponto é uma pessoa ativa");
+    const pontos = b.querySelector(".dashboard__pontos")!;
+    expect(pontos.querySelectorAll(".dashboard__ponto")).toHaveLength(11);
+    expect(pontos.querySelectorAll(".dashboard__ponto--sem")).toHaveLength(2);
+    // A forma muda com o grupo: a cor nunca é a única diferença.
+    const formas = [...b.querySelectorAll(".dashboard__retrato-parte")].map(
+      (li) => li.querySelector(".dashboard__ponto")!.className,
+    );
+    expect(new Set(formas).size).toBe(3);
+    expect(
+      [...b.querySelectorAll(".dashboard__retrato-parte")].map(
+        (li) => li.textContent,
+      ),
+    ).toEqual([
+      "45%5 pessoasMulheres",
+      "36%4 pessoasHomens",
+      "18%2 pessoasNão informado",
+    ]);
+  });
+
+  it("Quem é o time: faixa de idade, motivo do “—” e a geração de fato mais presente", async () => {
+    servidorComQuemFalta((d) => {
+      // A API manda em ordem de geração; a maior não é a primeira.
+      d.indicadores.retrato.geracoes = dist(
+        [
+          ["Geração X", 3, 27],
+          ["Millennials", 7, 64],
+        ],
+        ["Sem data de nascimento", 1, 9],
+      );
+    });
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const itens = [
+      ...bloco("Quem é o time").querySelectorAll(".dashboard__numero"),
+    ];
+    expect(itens.map((i) => i.querySelector("dt")!.textContent)).toEqual([
+      "Idade média · de 24 a 36",
+      "Mulheres na gestão · menos de 3 gestores",
+      "Millennials (1981–1996)",
+    ]);
+    // 7 de 10 pessoas com data de nascimento.
+    expect(itens.map((i) => i.querySelector("dd")!.textContent)).toEqual([
+      "33 anos",
+      "—",
+      "70%",
+    ]);
+    expect(itens[2]!.querySelector(".dashboard__numero-barra")).toHaveStyle({
+      width: "70%",
+    });
+  });
+
+  it("Quem é o time: sem geração com 3 pessoas, o “—” diz por quê", async () => {
+    servidorComQuemFalta((d) => {
+      d.indicadores.retrato.geracoes = dist([]);
+    });
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    expect(bloco("Quem é o time")).toHaveTextContent(
+      "Geração mais presente · menos de 3 pessoas em cada uma—",
+    );
+  });
+
+  it("Ver quem falta: painel lateral com quem é, o que falta e o atalho para a ficha", async () => {
+    const pedido = servidorComQuemFalta();
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Quem é o time");
+    expect(b.querySelector(".dashboard__base-calculo")).toHaveTextContent(
+      "Idade e gerações calculadas com 10 de 11 pessoas · gênero com 9 de 11Ver quem falta",
+    );
+    const abrir = within(b).getByRole("button", { name: /Ver quem falta/ });
+    abrir.focus();
+    fireEvent.click(abrir);
+    const janela = await screen.findByRole("dialog", {
+      name: "Pessoas sem data de nascimento ou gênero",
+    });
+    expect(janela).toHaveAttribute("data-lado", "direita");
+    const linhas = await within(janela).findAllByRole("listitem");
+    expect(
+      pedido.mock.calls.some(
+        ([u]) => String(u) === "/v1/dashboard/quem-falta?ano=2026",
+      ),
+    ).toBe(true);
+    expect(linhas).toHaveLength(2);
+    expect(janela).toHaveTextContent(
+      "2 pessoas · Complete o cadastro para elas entrarem nas contas",
+    );
+    // Iniciais, nome, cargo e departamento à esquerda; o que falta à direita.
+    expect(linhas[0]).toHaveTextContent(
+      /^PUPessoa Sintética UmAnalista · Operações—Sem data de nascimento e gênero/,
+    );
+    expect(linhas[1]).toHaveTextContent(
+      /^PDPessoa Sintética DoisSem cargo ou departamento—Sem gênero/,
+    );
+    // A linha inteira leva à edição do cadastro.
+    expect(
+      within(linhas[0]!).getByRole("link", {
+        name: /Pessoa Sintética Um.*Completar o cadastro/,
+      }),
+    ).toHaveAttribute("href", edicaoDaFicha(FALTAM[0]!.colaboradorId));
+    expect(janela).toHaveTextContent("2 no total");
+    expect(
+      within(janela).getByRole("link", { name: "Abrir em Colaboradores" }),
+    ).toHaveAttribute("href", "#/pessoas/colaboradores");
+    fireEvent.click(within(janela).getByRole("button", { name: "Fechar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(abrir).toHaveFocus();
+  });
+
+  it("gênero em branco para todos: o atalho aparece mesmo com todas as idades", async () => {
+    servidorComQuemFalta((d) => {
+      d.indicadores.retrato.comNascimento = 11;
+      d.indicadores.retrato.sexo = dist([], ["Não informado", 11, 100]);
+    });
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Quem é o time");
+    expect(b).toHaveTextContent("gênero com 0 de 11");
+    // O título diz só o que falta de verdade.
+    fireEvent.click(within(b).getByRole("button", { name: /Ver quem falta/ }));
+    expect(
+      await screen.findByRole("dialog", { name: "Pessoas sem gênero" }),
+    ).toBeVisible();
+  });
+
+  it("Gerações: a lista só com quem está sem data de nascimento", async () => {
+    servidorComQuemFalta();
+    render(<Tela aba="pessoas" podeGerarRelatorioAnual />);
+    await lido();
+    fireEvent.click(
+      within(bloco("Gerações")).getByRole("button", { name: /Ver quem falta/ }),
+    );
+    const janela = await screen.findByRole("dialog", {
+      name: "Pessoas sem data de nascimento",
+    });
+    expect(await within(janela).findAllByRole("listitem")).toHaveLength(1);
+    expect(janela).toHaveTextContent(
+      "1 pessoa · Complete o cadastro para ela entrar nas contas",
+    );
+    expect(janela).not.toHaveTextContent("Pessoa Sintética Dois");
+  });
+
+  it("quem falta com erro: avisa e tenta de novo", async () => {
+    let falhar = true;
+    servidorComQuemFalta(undefined, () =>
+      Promise.resolve(
+        falhar
+          ? new Response("{}", { status: 500 })
+          : new Response(JSON.stringify({ ano: 2026, pessoas: FALTAM }), {
+              status: 200,
+            }),
+      ),
+    );
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    fireEvent.click(
+      within(bloco("Quem é o time")).getByRole("button", {
+        name: /Ver quem falta/,
+      }),
+    );
+    const janela = await screen.findByRole("dialog");
+    expect(await within(janela).findByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar a lista.",
+    );
+    falhar = false;
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Tentar de novo" }),
+    );
+    expect(await within(janela).findAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("ninguém falta: no mesmo canto, o atalho para os colaboradores", async () => {
+    servidorDosIndicadores();
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    for (const nome of ["Quem é o time", "Tempo de casa"]) {
+      const rodape = bloco(nome).querySelector<HTMLElement>(
+        ".dashboard__base-calculo",
+      )!;
+      expect(rodape).toHaveTextContent("com 11 de 11 pessoas");
+      expect(
+        within(rodape).getByRole("link", { name: /Ver colaboradores/ }),
+      ).toHaveAttribute("href", "#/pessoas/colaboradores");
+      expect(rodape).not.toHaveTextContent("Ver quem falta");
+    }
+  });
+
+  it("menu de ações nos dois cards: tabela e CSV com os mesmos números", async () => {
+    servidorComQuemFalta();
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const linhas = (t: HTMLElement) =>
+      within(t)
+        .getAllByRole("row")
+        .map((r) =>
+          [...r.querySelectorAll("th, td")].map((c) => c.textContent),
+        );
+    escolher("Quem é o time", "Ver como tabela");
+    expect(linhas(within(bloco("Quem é o time")).getByRole("table"))).toEqual([
+      ["Gênero", "Pessoas", "Percentual"],
+      ["Mulheres", "5", "45%"],
+      ["Homens", "4", "36%"],
+      ["Não informado", "2", "18%"],
+      ["Total", "11", "100%"],
+    ]);
+    escolher("Tempo de casa", "Ver como tabela");
+    expect(
+      linhas(within(bloco("Tempo de casa")).getByRole("table"))[1],
+    ).toEqual(["Até 6 meses", "3", "27%"]);
+    const { texto } = await capturarDownload(() =>
+      escolher("Quem é o time", "Baixar CSV"),
+    );
+    expect(linhasDoCsv(texto).slice(0, 2)).toEqual([
+      ["Gênero", "Pessoas", "Percentual"],
+      ["Mulheres", "5", "45%"],
+    ]);
+  });
+
+  it.each([
+    ["visao-geral", "Custo de pessoas"],
+    ["remuneracao", "Custo de pessoas mês a mês"],
+  ] as const)(
+    "%s › %s: o botão abre a Folha de Pagamento",
+    async (aba, nome) => {
+      servidorDosIndicadores();
+      render(<Tela aba={aba} podeGerarRelatorioAnual />);
+      await lido();
+      expect(
+        within(bloco(nome)).getByRole("link", {
+          name: "Abrir folha de pagamento",
+        }),
+      ).toHaveAttribute("href", "#/folha");
+    },
+  );
+
+  it("Pessoas hoje e tipo de vínculo ficam no topo do Resumo do time", async () => {
+    servidorDosIndicadores();
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const topo = bloco("Resumo do time").querySelector<HTMLElement>(
+      ".dashboard__resumo-cabeca",
+    )!;
+    expect(
+      within(topo)
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(["Pessoas hoje", "Pessoas ativas por tipo de vínculo"]);
+    expect(topo.querySelectorAll(".dashboard__resumo-quadro")).toHaveLength(2);
+    // Uma vez só na tela.
+    expect(screen.getAllByText("Pessoas hoje")).toHaveLength(1);
+  });
+
+  it("o topo do resumo usa as mesmas colunas e o mesmo espaço dos indicadores", () => {
+    const css = readFileSync(
+      "src/screens/dashboard/DashboardScreen.css",
+      "utf8",
+    ).replace(/\r\n/g, "\n");
+    const t264 = css.slice(css.indexOf("T264 — topo do resumo"));
+    expect(t264).toMatch(
+      /@media \(min-width: 80rem\) \{\s*\.dashboard__resumo-cabeca--com-quadros \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/,
+    );
+    expect(t264).toMatch(
+      /\.dashboard__resumo-cabeca--com-quadros \+ \.dashboard__indicadores \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/,
+    );
   });
 });

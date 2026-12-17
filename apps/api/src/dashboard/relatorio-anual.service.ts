@@ -12,6 +12,7 @@ import {
   type Selo,
 } from "./indicadores-do-ano";
 import { indicadoresDoAno } from "./leitura-do-ano";
+import { quemFalta, type PessoaComDadoEmBranco } from "./quem-falta";
 import {
   complementosDoDashboard,
   type ComplementosDoDashboard,
@@ -168,6 +169,23 @@ export class RelatorioAnualService {
       indicadores: { ...i, ausencias },
       complementos,
     };
+  }
+
+  /** T264 — quem está sem data de nascimento ou sexo no cadastro. */
+  async quemFalta(
+    ano: number,
+    ctx: PessoasAuditContext,
+    agora = new Date(),
+  ): Promise<{
+    readonly ano: number;
+    readonly pessoas: readonly PessoaComDadoEmBranco[];
+  }> {
+    const empresaId = this.empresaDaSessao(ctx);
+    const periodo = periodoDoRelatorio(ano, hojeEmSaoPaulo(agora));
+    if (periodo === null) {
+      throw new CamposRecusadosException([{ campo: "ano", motivo: "futura" }]);
+    }
+    return { ano, pessoas: await quemFalta(this.prisma, empresaId, periodo) };
   }
 
   /** R-02 a R-04: selos, páginas reais (paginação a seco) e o arquivo. */

@@ -8,7 +8,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 /** T207 — como um bloco com dado real é visto: gráfico ou tabela. */
 export type VistaDoBloco = "grafico" | "tabela";
 /** T207 — os blocos que têm as duas vistas. */
-export type BlocoComVista = "quadro" | "distribuicao" | "tempo-de-casa";
+export type BlocoComVista =
+  "quadro" | "distribuicao" | "tempo-de-casa" | "quem-e-o-time";
 
 /**
  * T207 — "Como calculamos" junto do título: um botão de informação que

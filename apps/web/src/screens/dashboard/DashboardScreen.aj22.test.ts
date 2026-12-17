@@ -5,6 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { emAnos, linhasDaDistribuicao } from "./IndicadoresDoAno";
 
 const css = readFileSync(
   "src/screens/dashboard/DashboardScreen.css",
@@ -48,16 +49,14 @@ describe("T247 (AJ-22) — CSS dos indicadores do ano", () => {
 });
 
 describe("T247 (AJ-22) — formatação dos indicadores", () => {
-  it("tempo menor que 1 ano vai em meses; a partir de 1 ano, em anos", async () => {
-    const { emAnos } = await import("./IndicadoresDoAno");
+  it("tempo menor que 1 ano vai em meses; a partir de 1 ano, em anos", () => {
     expect(emAnos(0.9)).toBe("11 meses");
     expect(emAnos(1 / 12)).toBe("1 mês");
     expect(emAnos(1)).toBe("1 ano");
     expect(emAnos(2.34)).toBe("2,3 anos");
   });
 
-  it("o grupo junto se chama 'Grupos com menos de 3', sem a contagem no nome", async () => {
-    const { linhasDaDistribuicao } = await import("./IndicadoresDoAno");
+  it("o grupo junto se chama 'Grupos com menos de 3', sem a contagem no nome", () => {
     const linhas = linhasDaDistribuicao({
       total: 4,
       itens: [],

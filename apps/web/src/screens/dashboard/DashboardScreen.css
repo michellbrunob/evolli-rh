@@ -752,6 +752,7 @@ a.dashboard__situacao .dashboard__situacao-rotulo {
 .dashboard__barra-tipo {
   flex-basis: 0;
   min-width: 0.25rem;
+  background: var(--color-ink-subtle);
 }
 
 .dashboard__barra-tipo--clt {
@@ -1072,6 +1073,7 @@ a.dashboard__situacao .dashboard__situacao-rotulo {
 .dashboard__vazio-acao {
   display: inline-flex;
   align-items: center;
+  gap: 0.375rem;
   min-height: 2.25rem;
   margin-top: var(--space-xs);
   padding: 0 var(--space-sm);
@@ -2151,27 +2153,126 @@ a.dashboard__situacao .dashboard__situacao-rotulo {
 .dashboard__pontos-quadro {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-md);
+  gap: var(--space-lg);
   align-items: center;
-  margin-bottom: var(--space-md);
+  margin-bottom: var(--space-xs);
 }
 
 @media (min-width: 48rem) {
   .dashboard__pontos-quadro {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
+    grid-template-columns: minmax(0, 1fr) fit-content(15rem);
   }
 }
 
+/* T264 — pontos maiores quando há pouca gente: o desenho ocupa o card. */
 .dashboard__pontos {
+  --ponto: 0.8125rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: calc(var(--ponto) * 0.45);
 }
 
+.dashboard__pontos--grande {
+  --ponto: 1.75rem;
+}
+
+.dashboard__pontos--medio {
+  --ponto: 1.125rem;
+}
+
+.dashboard__pontos--minimo {
+  --ponto: 0.5rem;
+}
+
+/* T264 — cada grupo tem cor E forma, para não depender só da cor. */
 .dashboard__ponto {
-  width: 0.875rem;
-  height: 0.875rem;
-  border-radius: 4px;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--ponto, 0.75rem);
+  height: var(--ponto, 0.75rem);
+  border-radius: 50%;
+  background: var(--evolli-azul);
+}
+
+.dashboard__ponto--1 {
+  border-radius: 18%;
+  background: var(--evolli-marinho);
+}
+
+.dashboard__ponto--2 {
+  border-radius: 12%;
+  background: var(--evolli-verde-agua-escuro);
+  transform: rotate(45deg) scale(0.78);
+}
+
+.dashboard__ponto--3 {
+  border-radius: 0;
+  background: var(--evolli-ardosia);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.dashboard__ponto--outros {
+  border: 2px solid var(--evolli-azul);
+  border-radius: 18%;
+  background: var(--evolli-azul-suave);
+}
+
+.dashboard__ponto--sem {
+  border: 2px solid var(--color-ink-subtle);
+  background: transparent;
+}
+
+/* T264 — legenda ao lado dos pontos: o percentual em destaque. */
+.dashboard__retrato-partes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: var(--space-sm) var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard__retrato-parte {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  gap: 0 var(--space-xs);
+  align-items: baseline;
+}
+
+.dashboard__retrato-parte > .dashboard__ponto {
+  align-self: center;
+}
+
+.dashboard__retrato-percentual {
+  color: var(--color-ink);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard__retrato-pessoas,
+.dashboard__retrato-nome {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.dashboard__retrato-pessoas {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard__retrato-nome {
+  grid-column: 2 / -1;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 48rem) {
+  .dashboard__retrato-partes {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: var(--space-lg);
+    border-left: 1px solid var(--hairline);
+  }
 }
 
 .dashboard__legenda-partes {
@@ -3755,5 +3856,303 @@ a.dashboard__situacao .dashboard__situacao-rotulo {
   .dashboard__resumo::after,
   .dashboard__bloco::before {
     display: none;
+  }
+}
+
+/* ---- T264 — topo do resumo -------------------------------------------------
+   Pessoas hoje e tipo de vínculo ocupam o espaço à direita da frase. Na tela
+   larga, o topo e os indicadores dividem as MESMAS 4 colunas, com o mesmo
+   espaço: a frase em duas, cada quadro exatamente sobre um indicador. */
+.dashboard__resumo-cabeca {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.dashboard__resumo-texto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.dashboard__resumo-quadro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-between;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid
+    color-mix(in srgb, var(--color-action) 10%, var(--surface-canvas));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface-canvas) 72%, transparent);
+  container-type: inline-size;
+}
+
+.dashboard__resumo-quadro-titulo {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-medium);
+  line-height: 1.35;
+}
+
+/* Números sem caixa dentro da caixa: 2 × 2, ou em linha quando cabem. */
+.dashboard__resumo-quadro .dashboard__situacoes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem var(--space-xs);
+}
+
+.dashboard__resumo-quadro .dashboard__situacao {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm, 4px);
+  background: none;
+}
+
+.dashboard__resumo-quadro .dashboard__situacao-valor {
+  color: var(--color-action);
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard__resumo-quadro .dashboard__situacao-rotulo {
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+/* "em admissão ou desligadas" fica para o leitor; à vista, está no "i". */
+.dashboard__resumo-quadro .dashboard__situacao-detalhe {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container (min-width: 19rem) {
+  .dashboard__resumo-quadro .dashboard__situacoes {
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+  }
+}
+
+.dashboard__resumo-quadro .dashboard__barra-tipos {
+  height: 0.5rem;
+}
+
+.dashboard__resumo-quadro .dashboard__tipos {
+  gap: 0 var(--space-sm);
+  font-size: 0.75rem;
+}
+
+.dashboard__resumo-quadro .dashboard__tipo {
+  min-height: 1.5rem;
+}
+
+.dashboard__resumo-quadro .dashboard__marca {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+
+@media (min-width: 40rem) {
+  .dashboard__resumo-cabeca--com-quadros {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard__resumo-cabeca--com-quadros > .dashboard__resumo-texto {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 80rem) {
+  .dashboard__resumo-cabeca--com-quadros {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .dashboard__resumo-cabeca--com-quadros > .dashboard__resumo-texto {
+    grid-column: span 2;
+    grid-template-rows: auto 1fr;
+    align-content: stretch;
+  }
+
+  /* A frase preenche as duas colunas e termina na altura dos quadros. */
+  .dashboard__resumo-cabeca--com-quadros .dashboard__frase {
+    align-content: center;
+    width: auto;
+    max-width: none;
+  }
+
+  .dashboard__resumo-cabeca--com-quadros + .dashboard__indicadores {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-top: 0;
+  }
+}
+
+/* A janela de "Como calculamos" por cima do quadro vizinho e dos indicadores. */
+.dashboard__resumo-cabeca:has(.dashboard__info-painel:not([hidden])),
+.dashboard__resumo-quadro:has(.dashboard__info-painel:not([hidden])) {
+  position: relative;
+  z-index: 3;
+}
+
+:root[data-theme="alto_contraste"] .dashboard__resumo-quadro {
+  background: var(--surface-canvas);
+  border-color: var(--hairline);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dashboard__resumo-quadro {
+    background: var(--surface-canvas);
+  }
+}
+
+/* ---- T264 — rodapé dos cards: a base do cálculo e o atalho ficam sempre no
+   pé do card, mesmo quando o vizinho é mais alto. */
+.dashboard__bloco:has(> .dashboard__base-calculo:last-child) {
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard__bloco > .dashboard__base-calculo:last-child {
+  align-items: center;
+  margin-top: auto;
+}
+
+.dashboard__bloco > .dashboard__pontos-quadro {
+  flex: 1 1 auto;
+}
+
+button.dashboard__ver-quem-falta {
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Painel lateral de quem falta: a linha inteira leva ao cadastro. */
+.dashboard__quem-falta {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0 calc(var(--space-sm) * -1);
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard__quem-falta-linha {
+  position: relative;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) fit-content(11rem);
+  gap: var(--space-sm);
+  align-items: center;
+  padding: var(--space-sm);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.dashboard__quem-falta-linha:hover {
+  background: var(--surface-neutral);
+}
+
+.dashboard__quem-falta-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--status-info-surface);
+  color: var(--color-action);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.dashboard__quem-falta-pessoa,
+.dashboard__quem-falta-dado {
+  display: grid;
+  min-width: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  line-height: 1.4;
+}
+
+.dashboard__quem-falta-pessoa > strong {
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.dashboard__quem-falta-pessoa > span {
+  overflow-wrap: anywhere;
+}
+
+.dashboard__quem-falta-dado {
+  text-align: right;
+}
+
+.dashboard__quem-falta-dado > strong {
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-weight: 500;
+}
+
+.dashboard__quem-falta-rodape {
+  display: grid;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+.dashboard__quem-falta-rodape > p {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.dashboard__quem-falta-rodape > .dashboard__vazio-acao {
+  justify-content: center;
+  margin-top: 0;
+}
+
+/* Só para o leitor de tela. */
+.dashboard__leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Celular: números em duas colunas; a linha divisória só entre vizinhos. */
+@media (max-width: 30rem) {
+  .dashboard__bloco > .dashboard__numeros--com-barra {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-sm) 0;
+  }
+
+  .dashboard__quem-falta-linha {
+    grid-template-columns: max-content minmax(0, 1fr) fit-content(7.5rem);
+  }
+
+  .dashboard__bloco
+    > .dashboard__numeros--com-barra
+    > .dashboard__numero:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
   }
 }

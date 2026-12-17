@@ -478,6 +478,9 @@ export interface IndicadoresDoAno {
   readonly retrato: {
     readonly sexo: Distribuicao;
     readonly idadeMedia: Indicador;
+    /** T264 — a menor e a maior idade; `null` com menos de 3 datas. */
+    readonly idadeMinima: number | null;
+    readonly idadeMaxima: number | null;
     readonly comNascimento: number;
     readonly piramide: readonly FaixaDaPiramide[];
     /** Pessoas com nascimento fora de feminino/masculino (ou sem sexo). */
@@ -795,6 +798,10 @@ export function calcularIndicadoresDoAno(e: EntradaDoAno): IndicadoresDoAno {
     idades.length >= MINIMO_DO_GRUPO
       ? comValor(media(idades))
       : semValor("menos de 3 pessoas com data de nascimento");
+  const temIdades = idades.length >= MINIMO_DO_GRUPO;
+  const ordenadas = [...idades].sort((a, b) => a - b);
+  const idadeMinima = temIdades ? ordenadas[0]! : null;
+  const idadeMaxima = temIdades ? ordenadas[ordenadas.length - 1]! : null;
   const piramideBruta = FAIXAS_ETARIAS.map((f) => ({
     rotulo: f.rotulo,
     feminino: 0,
@@ -1418,6 +1425,8 @@ export function calcularIndicadoresDoAno(e: EntradaDoAno): IndicadoresDoAno {
     retrato: {
       sexo,
       idadeMedia,
+      idadeMinima,
+      idadeMaxima,
       comNascimento: comNascimento.length,
       piramide,
       piramideOutros,

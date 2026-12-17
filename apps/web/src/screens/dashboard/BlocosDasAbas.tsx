@@ -21,6 +21,7 @@ import {
   Bloco,
   Colunas,
   COLABORADORES,
+  FOLHA,
   CRIAR_PESQUISA,
   LinhaDeKpis,
   Mosaico,
@@ -37,6 +38,7 @@ import {
   type Kpi,
   type LinhaDeBarra,
 } from "./IndicadoresDoAno";
+import { VerQuemFalta } from "./QuemFalta";
 
 // ---------------------------------------------------------------------------
 // Resumo de cada aba
@@ -218,9 +220,7 @@ export function Geracoes({
                 Sem data de nascimento:{" "}
                 <strong>{plural(semNascimento, "pessoa", "pessoas")}</strong>
               </span>
-              <a className="dashboard__ver-quem-falta" href={COLABORADORES}>
-                Ver quem falta<span aria-hidden="true"> →</span>
-              </a>
+              <VerQuemFalta campos={["nascimento"]} />
             </p>
           ) : null}
         </>
@@ -528,15 +528,25 @@ export function AguardandoFolha({
   subtitulo,
   largo = false,
   texto = "O custo aparece aqui depois da primeira folha fechada no Evolli.",
+  comAtalho = false,
 }: {
   readonly titulo: string;
   readonly subtitulo: string;
   readonly largo?: boolean;
   readonly texto?: string;
+  /** T264 — o botão para a Folha (no card principal do custo, não em todos). */
+  readonly comAtalho?: boolean;
 }) {
   return (
     <Bloco titulo={titulo} subtitulo={subtitulo} largo={largo}>
-      <Vazio titulo="Aguardando a primeira folha fechada">{texto}</Vazio>
+      <Vazio
+        titulo="Aguardando a primeira folha fechada"
+        {...(comAtalho
+          ? { acao: { rotulo: "Abrir folha de pagamento", href: FOLHA } }
+          : {})}
+      >
+        {texto}
+      </Vazio>
     </Bloco>
   );
 }

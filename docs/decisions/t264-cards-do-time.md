@@ -21,8 +21,10 @@ Pedidos da proprietária em 17/12/2026, na homologação, sobre a Visão geral d
   ao lado, o percentual, as pessoas e o nome do grupo. Idade média com a faixa "de X a Y", o motivo em
   cada "—", a geração com mais gente e os anos dela. O percentual da geração é entre quem tem data de
   nascimento, a base escrita no rodapé.
-- **Ver quem falta:** abre uma janela com as pessoas ativas sem data de nascimento ou sexo, o que falta
-  em cada uma e o botão para completar a ficha. Vale em Quem é o time, Idade e gênero e Gerações.
+- **Ver quem falta:** abre um painel lateral com as pessoas ativas sem o dado: iniciais, nome, cargo e
+  departamento à esquerda, o que falta à direita. A linha inteira leva à edição do cadastro; o título
+  diz só o que falta de verdade; no pé, o total e "Abrir em Colaboradores". Vale em Quem é o time, Idade
+  e gênero e Gerações.
 - **Ninguém faltando:** no mesmo canto fica "Ver colaboradores". É sempre o caso de Tempo de casa: no
   Evolli a data de admissão é obrigatória, então não há quem falte nessa conta.
 - **Menu de reticências** nos dois cards: ver como tabela, baixar CSV e exportar PDF, com registro na
@@ -37,7 +39,7 @@ Pedidos da proprietária em 17/12/2026, na homologação, sobre a Visão geral d
 
 - `GET /v1/dashboard/indicadores`: o retrato ganha `idadeMinima` e `idadeMaxima`, `null` com menos de 3
   datas de nascimento.
-- `GET /v1/dashboard/quem-falta?ano=`: nome e o que falta, só das pessoas ativas no fim do período na
+- `GET /v1/dashboard/quem-falta?ano=`: nome, cargo, departamento e o que falta, só das pessoas ativas no fim do período na
   empresa ativa. Mesma permissão dos indicadores (`relatorio_anual/read`), sem cache. Nenhum dado
   pessoal preenchido sai por aqui.
 

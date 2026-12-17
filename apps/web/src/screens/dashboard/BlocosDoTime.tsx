@@ -80,20 +80,22 @@ function PoucaGente({
   );
 }
 
-function porcentagem(parte: number, total: number): string {
+export function porcentagem(parte: number, total: number): string {
   return `${Math.round((parte / total) * 100)}%`;
 }
 
 /** Linha de um bloco do time: chave estável, nome e quantidade (já seguros). */
-interface LinhaDoTime {
+export interface LinhaDoTime {
   readonly chave: string;
   readonly nome: string;
   readonly pessoas: number;
   readonly neutro?: boolean;
+  /** T264 — o percentual já calculado no servidor (as partes somam 100). */
+  readonly percentual?: number;
 }
 
 /** As ações do menu de um bloco do time. */
-function acoesDoBloco({
+export function acoesDoBloco({
   titulo,
   empresa,
   vista,
@@ -176,7 +178,7 @@ function acoesDoBloco({
   ];
 }
 
-function TabelaDoTime({
+export function TabelaDoTime({
   legenda,
   primeiraColuna,
   linhas,
@@ -203,7 +205,11 @@ function TabelaDoTime({
             <tr key={l.chave}>
               <th scope="row">{l.nome}</th>
               <td>{l.pessoas}</td>
-              <td>{porcentagem(l.pessoas, total)}</td>
+              <td>
+                {l.percentual === undefined
+                  ? porcentagem(l.pessoas, total)
+                  : `${String(l.percentual)}%`}
+              </td>
             </tr>
           ))}
         </tbody>
