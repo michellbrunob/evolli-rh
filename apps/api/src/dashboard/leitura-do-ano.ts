@@ -15,6 +15,7 @@ import {
 import { generoDoCadastro } from "./genero-do-cadastro";
 import {
   calcularIndicadoresDoAno,
+  type OpcoesDosIndicadores,
   type AusenciaDoAno,
   type BeneficioDoAno,
   type FamiliaDePesquisa,
@@ -387,7 +388,8 @@ export async function indicadoresDoAno(
   empresaId: string,
   periodo: PeriodoDoRelatorio,
   hoje: Dia,
+  opcoes: OpcoesDosIndicadores = {},
 ): Promise<IndicadoresDoAno> {
   const dados = await lerDadosDoAno(db, empresaId, periodo);
-  return calcularIndicadoresDoAno({ periodo, hoje, ...dados });
+  return calcularIndicadoresDoAno({ periodo, hoje, ...dados }, opcoes);
 }

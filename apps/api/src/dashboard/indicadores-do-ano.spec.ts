@@ -535,3 +535,51 @@ describe("T264 — motivo de 'Mulheres na gestão' sem número", () => {
     expect(motivo(3)).toBe("menos de 3 gestores com gênero informado");
   });
 });
+
+describe("T267 — retrato aberto na tela, com sigilo no PDF", () => {
+  const time = () =>
+    entrada(2025, "2026-05-20", {
+      vinculos: [
+        vinculo({ sexo: "masculino", nascimento: "1990-01-01" }),
+        vinculo({ sexo: "masculino", nascimento: "1991-01-01" }),
+        vinculo({ sexo: "masculino", nascimento: "1992-01-01" }),
+        vinculo({ sexo: "feminino", nascimento: "2000-01-01" }),
+        vinculo({ sexo: null, nascimento: null }),
+      ],
+    });
+
+  it("na tela, cada grupo aparece com o número, mesmo com 1 pessoa", () => {
+    const r = calcularIndicadoresDoAno(time(), { retratoAberto: true }).retrato;
+    expect(r.sexo.agrupados).toBeNull();
+    expect(
+      r.sexo.itens.map((i) => [i.rotulo, i.pessoas, i.percentual]),
+    ).toEqual([
+      ["Mulheres", 1, 20],
+      ["Homens", 3, 60],
+    ]);
+    expect(r.sexo.semDado).toMatchObject({ pessoas: 1, percentual: 20 });
+    expect(r.geracoes.agrupados).toBeNull();
+    expect(r.geracoes.itens.map((i) => i.pessoas).sort()).toEqual([1, 3]);
+    expect(r.piramide.reduce((s, f) => s + (f.feminino ?? 0), 0)).toBe(1);
+    expect(r.piramide.every((f) => f.feminino !== null)).toBe(true);
+  });
+
+  it("sem pedir (o PDF), o grupo com 1 pessoa continua junto e sem nome", () => {
+    const r = calcularIndicadoresDoAno(time()).retrato;
+    expect(r.sexo.itens.map((i) => i.rotulo)).not.toContain("Mulheres");
+    expect(r.sexo.agrupados).not.toBeNull();
+    expect(r.piramide.some((f) => f.feminino === null)).toBe(true);
+  });
+
+  it("aberto só no retrato: médias e níveis seguem com o mínimo de 3", () => {
+    const r = calcularIndicadoresDoAno(
+      entrada(2025, "2026-05-20", {
+        vinculos: [vinculo({ nascimento: "1990-01-01" }), vinculo({})],
+      }),
+      { retratoAberto: true },
+    );
+    expect(r.retrato.idadeMedia.valor).toBeNull();
+    expect(r.gestao.mulheresNaGestao.valor).toBeNull();
+    expect(r.distribuicoes.departamento.itens).toEqual([]);
+  });
+});

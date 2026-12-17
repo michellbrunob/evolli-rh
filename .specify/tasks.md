@@ -4116,14 +4116,20 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         time, conforme o [documento de decisão](../docs/decisions/t264-cards-do-time.md).
       - **Fora de escopo:** o gráfico do custo com a folha fechada e as regras de sigilo.
 
-162.  **T267 - Dashboard: retrato do time com todos os grupos**
+162.  **T265 - Campos antigos ainda lidos (mapa)**
+      - **Estado:** aberta na própria branch (`claude/t265-campos-legados`), onde fica o registro dela.
+
+163.  **T266 - Dashboard: custo de pessoas com a folha fechada**
+      - **Estado:** em andamento na própria branch (`claude/t266-custo-da-folha`), onde fica o registro dela.
+
+164.  **T267 - Dashboard: retrato do time com todos os grupos**
       - **Estado:** em andamento na própria branch (`claude/t267-retrato-do-time`), a partir do squash
         da T264 em `main` (`4abd50f5`, PR #252). Sem PR; PR e merge só com ordem da proprietária.
       - **Objetivo:** mostrar na tela quantas pessoas há em cada gênero, geração, faixa de idade e
         escolaridade, mesmo com 1 ou 2 no grupo, conforme o
         [documento de decisão](../docs/decisions/t267-retrato-do-time.md).
       - **Fora de escopo:** o relatório anual em PDF, salários, médias, benefícios e pesquisas, que
-        seguem com o mínimo de 3. T265 e T266 estão nas próprias branches.
+        seguem com o mínimo de 3.
 
 ## Regra obrigatória para as próximas tarefas
 

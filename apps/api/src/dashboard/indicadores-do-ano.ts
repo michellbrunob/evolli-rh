@@ -283,8 +283,11 @@ export function distribuir(
 }
 
 /** Contagem de uma célula com sigilo: 1 ou 2 pessoas viram `null`. */
-export function celulaComSigilo(n: number): number | null {
-  return n > 0 && n < MINIMO_DO_GRUPO ? null : n;
+export function celulaComSigilo(
+  n: number,
+  minimo = MINIMO_DO_GRUPO,
+): number | null {
+  return n > 0 && n < minimo ? null : n;
 }
 
 // ---------------------------------------------------------------------------
@@ -698,7 +701,20 @@ function faixaDe<T extends { ateMeses: number }>(
 
 // ---------------------------------------------------------------------------
 
-export function calcularIndicadoresDoAno(e: EntradaDoAno): IndicadoresDoAno {
+export interface OpcoesDosIndicadores {
+  /**
+   * T267 — na tela, o retrato (gênero, gerações, pirâmide e escolaridade)
+   * mostra todos os grupos: quem vê já abre a ficha de cada pessoa. No PDF,
+   * que circula fora do RH, segue o mínimo de 3.
+   */
+  readonly retratoAberto?: boolean;
+}
+
+export function calcularIndicadoresDoAno(
+  e: EntradaDoAno,
+  { retratoAberto = false }: OpcoesDosIndicadores = {},
+): IndicadoresDoAno {
+  const minimoDoRetrato = retratoAberto ? 1 : MINIMO_DO_GRUPO;
   const { periodo } = e;
   const ano = periodo.ano;
   const vs = e.vinculos.filter((v) => v.admissao <= periodo.fim);
@@ -792,6 +808,7 @@ export function calcularIndicadoresDoAno(e: EntradaDoAno): IndicadoresDoAno {
       v.sexo ? { id: v.sexo, nome: ROTULO_SEXO[v.sexo] ?? "Outro" } : null,
     ),
     "Não informado",
+    { minimo: minimoDoRetrato, ordem: Object.keys(ROTULO_SEXO) },
   );
   const comNascimento = ativosFinais.filter((v) => v.nascimento !== null);
   const idades = comNascimento.map((v) => idadeEm(v.nascimento!, periodo.fim));
@@ -819,8 +836,8 @@ export function calcularIndicadoresDoAno(e: EntradaDoAno): IndicadoresDoAno {
   });
   const piramide = piramideBruta.map((f) => ({
     rotulo: f.rotulo,
-    feminino: celulaComSigilo(f.feminino),
-    masculino: celulaComSigilo(f.masculino),
+    feminino: celulaComSigilo(f.feminino, minimoDoRetrato),
+    masculino: celulaComSigilo(f.masculino, minimoDoRetrato),
   }));
   const geracoes = distribuir(
     ativosFinais.map((v) => {
@@ -830,7 +847,7 @@ export function calcularIndicadoresDoAno(e: EntradaDoAno): IndicadoresDoAno {
       return { id: g.id, nome: g.nome };
     }),
     "Sem data de nascimento",
-    { ordem: GERACOES.map((g) => g.id) },
+    { minimo: minimoDoRetrato, ordem: GERACOES.map((g) => g.id) },
   );
   const escolaridade = distribuir(
     ativosFinais.map((v) => {
@@ -838,6 +855,7 @@ export function calcularIndicadoresDoAno(e: EntradaDoAno): IndicadoresDoAno {
       return t ? { id: t.toLocaleLowerCase("pt-BR"), nome: t } : null;
     }),
     "Sem escolaridade",
+    { minimo: minimoDoRetrato },
   );
   const informados = ativosFinais.filter((v) => v.escolaridade?.trim());
   const comEnsinoSuperior =

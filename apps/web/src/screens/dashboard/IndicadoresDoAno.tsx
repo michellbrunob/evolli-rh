@@ -961,9 +961,8 @@ export function QuemEOTime({
       tabela={total > 0 ? tabela : null}
       regra={
         <p>
-          Gênero, o da ficha; idade e gerações pela data de nascimento. Grupos
-          com menos de 3 pessoas ficam juntos, e indicadores com menos de 3
-          dados aparecem como “—”.
+          Gênero, o da ficha; idade e gerações pela data de nascimento. Médias e
+          mulheres na gestão com menos de 3 dados aparecem como “—”.
         </p>
       }
     >
@@ -998,11 +997,7 @@ export function QuemEOTime({
                 rotulo: geracao
                   ? geracaoComAnos(geracao.rotulo)
                   : "Geração mais presente",
-                nota: geracao
-                  ? null
-                  : r.comNascimento < 3
-                    ? "menos de 3 com data de nascimento"
-                    : "menos de 3 em cada uma",
+                nota: geracao ? null : "sem data de nascimento",
                 valor:
                   parteDaGeracao === null
                     ? "—"
@@ -1268,12 +1263,7 @@ export function IdadeEGenero({
     <Bloco
       titulo="Idade e gênero"
       subtitulo="Pessoas em cada faixa de idade"
-      regra={
-        <p>
-          Faixas pela data de nascimento e gênero da ficha. Uma célula com 1 ou
-          2 pessoas não mostra o número, para não identificar ninguém.
-        </p>
-      }
+      regra={<p>Faixas pela data de nascimento e gênero da ficha.</p>}
     >
       {r.comNascimento === 0 ? (
         <Vazio

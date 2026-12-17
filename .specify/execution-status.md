@@ -3890,6 +3890,18 @@ Integrada em `main` pela PR #252 (squash `4abd50f5`, 17/12/2026); convergida no 
 
 **Decisão:** [t264-cards-do-time.md](../docs/decisions/t264-cards-do-time.md).
 
+## Campos antigos ainda lidos (mapa) — T265 (aberta; sem PR)
+
+| Tarefa | Estado     | Escopo                                           |
+| ------ | ---------- | ------------------------------------------------ |
+| T265   | **Aberta** | Mapa dos campos antigos, na própria branch dela. |
+
+## Custo de pessoas com a folha fechada — T266 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                               |
+| ------ | ---------------- | ---------------------------------------------------- |
+| T266   | **Em andamento** | Cards de custo do Dashboard, na própria branch dela. |
+
 ## Dashboard: retrato do time com todos os grupos — T267 (em andamento; sem PR)
 
 | Tarefa | Estado           | Escopo                                                                                                         |

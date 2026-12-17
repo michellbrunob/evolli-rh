@@ -203,7 +203,7 @@ export function Geracoes({
         <p>
           Geração Alfa (desde 2013), Geração Z (1997 a 2012), Millennials (1981
           a 1996), Geração X (1965 a 1980) e Baby boomers (até 1964), pela data
-          de nascimento do cadastro. Grupos com menos de 3 pessoas ficam juntos.
+          de nascimento do cadastro.
         </p>
       }
     >
@@ -244,7 +244,7 @@ export function Escolaridade({
         <p>
           O maior grau das formações da ficha: graduação concluída é superior
           completo; em andamento, incompleto. Curso livre e certificação não
-          contam. Grupos com menos de 3 pessoas ficam juntos.
+          contam.
         </p>
       }
     >

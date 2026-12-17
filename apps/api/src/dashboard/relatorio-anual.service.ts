@@ -157,7 +157,9 @@ export class RelatorioAnualService {
       throw new CamposRecusadosException([{ campo: "ano", motivo: "futura" }]);
     }
     const [i, complementos] = await Promise.all([
-      indicadoresDoAno(this.prisma, empresaId, periodo, hoje),
+      indicadoresDoAno(this.prisma, empresaId, periodo, hoje, {
+        retratoAberto: true,
+      }),
       complementosDoDashboard(this.prisma, empresaId, periodo, hoje),
     ]);
     // eslint-disable-next-line @typescript-eslint/no-unused-vars

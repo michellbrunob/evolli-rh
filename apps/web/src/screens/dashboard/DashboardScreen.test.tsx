@@ -4991,14 +4991,32 @@ describe("T264 — cards do time e o topo do resumo", () => {
     });
   });
 
-  it("Quem é o time: sem geração com 3 pessoas, o “—” diz por quê", async () => {
+  it("Quem é o time: grupo com 1 pessoa aparece com o número e o percentual", async () => {
+    servidorComQuemFalta((d) => {
+      d.indicadores.retrato.sexo = dist([
+        ["Mulheres", 1, 25],
+        ["Homens", 3, 75],
+      ]);
+    });
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const partes = [
+      ...bloco("Quem é o time").querySelectorAll(".dashboard__retrato-parte"),
+    ].map((p) => p.textContent);
+    expect(partes).toEqual(["25%1 pessoaMulheres", "75%3 pessoasHomens"]);
+    // O texto de ajuda não fala mais em juntar grupos.
+    expect(bloco("Quem é o time")).not.toHaveTextContent("ficam juntos");
+  });
+
+  it("Quem é o time: sem nenhuma data de nascimento, a geração diz por quê", async () => {
     servidorComQuemFalta((d) => {
       d.indicadores.retrato.geracoes = dist([]);
+      d.indicadores.retrato.comNascimento = 0;
     });
     render(<Tela podeGerarRelatorioAnual />);
     await lido();
     expect(bloco("Quem é o time")).toHaveTextContent(
-      "Geração mais presente · menos de 3 em cada uma—",
+      "Geração mais presente · sem data de nascimento—",
     );
   });
 
@@ -5059,9 +5077,8 @@ describe("T264 — cards do time e o topo do resumo", () => {
     expect(numeros[1]).toHaveTextContent(
       "Mulheres na gestão · menos de 3 gestores—",
     );
-    // O motivo diz o que falta de verdade: datas, não o tamanho do grupo.
     expect(numeros[2]).toHaveTextContent(
-      "Geração mais presente · menos de 3 com data de nascimento—",
+      "Geração mais presente · sem data de nascimento—",
     );
     const destaque = bloco("Tempo de casa").querySelector(
       ".dashboard__destaque-valor",
