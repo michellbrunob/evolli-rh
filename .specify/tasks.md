@@ -4011,17 +4011,24 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         o registro completo vive na branch dela.
 
 153.  **T256 - Nodemailer 6 → 10 (alerta de envio a domínio errado)**
-      - **Estado:** em revisão na própria branch (`claude/t256-nodemailer-10`), PR #244 aberta;
-        o registro completo vive na branch dela.
+      - **Estado:** em revisão na própria branch (`claude/t256-nodemailer-10`), PR #244 aberta,
+        atualizada com a T258 em `main` (`7fded2ea`, PR #249); merge só com ordem da proprietária.
+      - **Objetivo:** atualizar o `nodemailer` da API de 6.9.16 para 10.6.6, com troca de versão
+        principal autorizada pela proprietária em 14/12/2026, depois do levantamento da T254: o
+        endereço `"x@externo x"@permitido`, aceito pelo `@IsEmail()` e pela lista permitida, era
+        entregue pelo `nodemailer` 6 a outro domínio. O pacote passa a trazer os próprios tipos
+        (sai `@types/nodemailer`), conforme o
+        [documento de decisão](../docs/decisions/t256-nodemailer-10.md).
+      - **Fora de escopo:** o código do transporte, a lista permitida, a validação de cadastro e
+        as demais dependências (ficam na T254).
 
 154.  **T257 - Ciclo de avaliação (plano)**
       - **Estado:** aberta na própria branch (`claude/t257-ciclo-avaliacao-plano`). Sem PR; o
         registro completo vive na branch dela.
 
 155.  **T258 - Folha de Pagamento: competência, conferência e fechamento controlado**
-      - **Estado:** em revisão na própria branch (`claude/t258-folha-de-pagamento`), atualizada com
-        a T261 em `main` (`03f481c3`, PR #248). PR aberta com autorização da proprietária
-        (17/12/2026); merge só com ordem dela.
+      - **Estado:** integrada em `main` pela PR #249 (squash `7fded2ea`, 17/12/2026). Convergida na
+        atualização das PRs #242 a #245 e #247 com a `main`.
       - **Objetivo:** abrir a folha de cada competência com os elegíveis, planilha por pessoa com
         proventos e descontos com origem e histórico, colunas da empresa, INSS e IRRF calculados
         para conferência, faltas e DSR, prévia individual, conferência de inconsistências,

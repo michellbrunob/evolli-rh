@@ -11,15 +11,35 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T258",
-    "status": "folha_de_pagamento_em_revisao",
-    "reason": "T261 (aviso de versão nova sem configuração) integrada em main pela PR #248 (squash 03f481c3); convergida na atualização da T258 com a main. T250, T253 e T257 seguem abertas nas próprias branches; T254, T255, T256, T259 e T260 em revisão (PRs #242 a #245 e #247). T258 (Folha de Pagamento) em revisão, conforme docs/decisions/t258-folha-de-pagamento.md; merge só com ordem da proprietária."
+    "id": "T256",
+    "status": "melhoria_tecnica_em_revisao",
+    "reason": "T258 (Folha de Pagamento) integrada em main pela PR #249 (squash 7fded2ea); convergida na atualização das PRs #242 a #245 e #247 com a main. T250, T253 e T257 seguem abertas nas próprias branches. T254, T255, T256, T259 e T260 (melhoria técnica) em revisão nas PRs #242 a #245 e #247, cada uma com o próprio documento em docs/decisions; merge só com ordem da proprietária."
   },
   "openDeliveries": [
     {
-      "id": "T258",
-      "pullRequest": null,
-      "status": "folha_de_pagamento_em_revisao"
+      "id": "T254",
+      "pullRequest": 242,
+      "status": "em_revisao"
+    },
+    {
+      "id": "T255",
+      "pullRequest": 243,
+      "status": "em_revisao"
+    },
+    {
+      "id": "T256",
+      "pullRequest": 244,
+      "status": "em_revisao"
+    },
+    {
+      "id": "T259",
+      "pullRequest": 245,
+      "status": "em_revisao"
+    },
+    {
+      "id": "T260",
+      "pullRequest": 247,
+      "status": "em_revisao"
     }
   ],
   "requiredArtifacts": [

@@ -3794,9 +3794,11 @@ Em andamento na própria branch (`claude/t253-sessoes-no-sistema`).
 
 ## Nodemailer 6 → 10 — T256 (em revisão; PR #244)
 
-| Tarefa | Estado         | Escopo                                         |
-| ------ | -------------- | ---------------------------------------------- |
-| T256   | **Em revisão** | `nodemailer` 10.6.6 na API, na própria branch. |
+| Tarefa | Estado         | Escopo                                                                          |
+| ------ | -------------- | ------------------------------------------------------------------------------- |
+| T256   | **Em revisão** | `nodemailer` 10.6.6 na API (autorizado em 14/12/2026); sai `@types/nodemailer`. |
+
+**Decisão:** [t256-nodemailer-10.md](../docs/decisions/t256-nodemailer-10.md).
 
 ## Ciclo de avaliação (plano) — T257 (aberta; sem PR)
 
@@ -3804,14 +3806,16 @@ Em andamento na própria branch (`claude/t253-sessoes-no-sistema`).
 | ------ | ---------- | ------------------------------------- |
 | T257   | **Aberta** | Planejamento, na própria branch dela. |
 
-## Folha de Pagamento — T258 (em revisão)
+## Folha de Pagamento — T258 (integrada; PR #249)
 
-| Tarefa | Estado         | Escopo                                                                                                                                        |
-| ------ | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| T258   | **Em revisão** | Folha por competência: planilha, colunas, INSS e IRRF para conferência, faltas e DSR, conferência, fechamento, reabertura e holerites em PDF. |
+| Tarefa | Estado        | Escopo                                                                                                                                        |
+| ------ | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| T258   | **Integrada** | Folha por competência: planilha, colunas, INSS e IRRF para conferência, faltas e DSR, conferência, fechamento, reabertura e holerites em PDF. |
 
-PR aberta com autorização da proprietária (17/12/2026); merge só com ordem dela. Validada na cópia de
-homologação. Aguardam a contabilidade e o DP: tabela do INSS de 2027, regra de faltas e DSR, salário
+Integrada em `main` pela PR #249 (squash `7fded2ea`, 17/12/2026); convergida na atualização das PRs
+#242 a #245 e #247 com a `main`. Validada na cópia de homologação.
+
+Aguardam a contabilidade e o DP: tabela do INSS de 2027, regra de faltas e DSR, salário
 proporcional, PLR, dependentes no IR e o PDF real de holerite.
 
 **Decisão:** [t258-folha-de-pagamento.md](../docs/decisions/t258-folha-de-pagamento.md).
