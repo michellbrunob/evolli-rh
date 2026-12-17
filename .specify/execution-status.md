@@ -3880,10 +3880,20 @@ Integrada em `main` pela PR #251 (squash `9ca07f50`, 17/12/2026); convergida no 
 
 **Decisão:** [t263-quadro-totais.md](../docs/decisions/t263-quadro-totais.md).
 
-## Dashboard: cards do time, atalhos e topo do resumo — T264 (em andamento; sem PR)
+## Dashboard: cards do time, atalhos e topo do resumo — T264 (integrada; PR #252)
 
-| Tarefa | Estado           | Escopo                                                                                   |
-| ------ | ---------------- | ---------------------------------------------------------------------------------------- |
-| T264   | **Em andamento** | Quem é o time completo, lista de quem falta, botão da Folha e os dois quadros no resumo. |
+| Tarefa | Estado        | Escopo                                                                                   |
+| ------ | ------------- | ---------------------------------------------------------------------------------------- |
+| T264   | **Integrada** | Quem é o time completo, lista de quem falta, botão da Folha e os dois quadros no resumo. |
+
+Integrada em `main` pela PR #252 (squash `4abd50f5`, 17/12/2026); convergida no primeiro commit da T267.
 
 **Decisão:** [t264-cards-do-time.md](../docs/decisions/t264-cards-do-time.md).
+
+## Dashboard: retrato do time com todos os grupos — T267 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                                         |
+| ------ | ---------------- | -------------------------------------------------------------------------------------------------------------- |
+| T267   | **Em andamento** | Gênero, gerações, idade e gênero e escolaridade com todos os grupos na tela; PDF anual com o sigilo de sempre. |
+
+**Decisão:** [t267-retrato-do-time.md](../docs/decisions/t267-retrato-do-time.md).

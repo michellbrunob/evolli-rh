@@ -3,7 +3,7 @@
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-12-17",
   "lastIntegratedTask": 252,
-  "lastRecordedTask": 264,
+  "lastRecordedTask": 267,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T264",
-    "status": "cards_do_time_em_andamento",
-    "reason": "T263 (totais do Quadro de colaboradores com largura limitada) integrada em main pela PR #251 (squash 9ca07f50); convergida no primeiro commit da T264. T250, T253 e T257 seguem abertas nas próprias branches. T264 (cards do time, atalhos e topo do resumo do Dashboard) em andamento, conforme docs/decisions/t264-cards-do-time.md."
+    "id": "T267",
+    "status": "retrato_do_time_em_andamento",
+    "reason": "T264 (cards do time, quem falta e dados da ficha no Dashboard) integrada em main pela PR #252 (squash 4abd50f5); convergida no primeiro commit da T267. T250, T253, T257, T265 e T266 seguem abertas nas próprias branches. T267 (retrato do time com todos os grupos na tela) em andamento, conforme docs/decisions/t267-retrato-do-time.md."
   },
   "openDeliveries": [
     {
-      "id": "T264",
+      "id": "T267",
       "pullRequest": null,
-      "status": "cards_do_time_em_andamento"
+      "status": "retrato_do_time_em_andamento"
     }
   ],
   "requiredArtifacts": [

@@ -4108,13 +4108,22 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** dados, cálculo, textos, cores, gráfico e as outras abas do Dashboard.
 
 161.  **T264 - Dashboard: cards do time, atalhos e topo do resumo**
-      - **Estado:** em andamento na própria branch (`claude/t264-cards-do-time`), a partir do squash
-        da T263 em `main` (`9ca07f50`, PR #251). Sem PR; PR e merge só com ordem da proprietária.
+      - **Estado:** integrada em `main` pela PR #252 (squash `4abd50f5`, 17/12/2026). Convergida no
+        primeiro commit da T267.
       - **Objetivo:** completar o card Quem é o time (pontos por grupo, faixa de idade, motivos e
         geração mais presente), listar quem está com dado em branco no cadastro, levar o card Custo
         de pessoas à Folha de Pagamento e pôr Pessoas hoje e Tipo de vínculo no topo do Resumo do
         time, conforme o [documento de decisão](../docs/decisions/t264-cards-do-time.md).
       - **Fora de escopo:** o gráfico do custo com a folha fechada e as regras de sigilo.
+
+162.  **T267 - Dashboard: retrato do time com todos os grupos**
+      - **Estado:** em andamento na própria branch (`claude/t267-retrato-do-time`), a partir do squash
+        da T264 em `main` (`4abd50f5`, PR #252). Sem PR; PR e merge só com ordem da proprietária.
+      - **Objetivo:** mostrar na tela quantas pessoas há em cada gênero, geração, faixa de idade e
+        escolaridade, mesmo com 1 ou 2 no grupo, conforme o
+        [documento de decisão](../docs/decisions/t267-retrato-do-time.md).
+      - **Fora de escopo:** o relatório anual em PDF, salários, médias, benefícios e pesquisas, que
+        seguem com o mínimo de 3. T265 e T266 estão nas próprias branches.
 
 ## Regra obrigatória para as próximas tarefas
 
