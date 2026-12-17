@@ -2234,7 +2234,7 @@ a.dashboard__situacao .dashboard__situacao-rotulo {
 .dashboard__retrato-partes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
-  gap: var(--space-sm) var(--space-md);
+  gap: 1rem var(--space-md);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -3085,13 +3085,14 @@ a.dashboard__situacao .dashboard__situacao-rotulo {
 .dashboard__base-calculo {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
   margin: 0;
   padding-top: var(--space-sm);
   border-top: 1px solid var(--hairline);
   color: var(--color-ink-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-caption);
 }
 
 .dashboard__base-calculo strong {
@@ -4041,8 +4042,26 @@ a.dashboard__situacao .dashboard__situacao-rotulo {
   flex: 1 1 auto;
 }
 
-button.dashboard__ver-quem-falta {
+/* A seta do atalho, discreta e com o mesmo respiro em todos os cards. */
+.dashboard__ver-quem-falta > [aria-hidden="true"] {
+  color: var(--color-ink-subtle);
+  font-weight: 400;
+}
+
+.dashboard__destaque strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+/* Link ou botão: a mesma altura, para os rodapés ficarem na mesma linha. */
+.dashboard__base-calculo > .dashboard__ver-quem-falta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   min-height: 1.5rem;
+}
+
+button.dashboard__ver-quem-falta {
   padding: 0;
   border: 0;
   background: none;
@@ -4144,6 +4163,23 @@ button.dashboard__ver-quem-falta {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Cinco números: três por linha, e a segunda linha começa na mesma margem. */
+@media (min-width: 30.0625rem) {
+  .dashboard__numeros--com-barra:has(
+    > .dashboard__numero:nth-child(5):last-child
+  ) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dashboard__numeros--com-barra:has(
+      > .dashboard__numero:nth-child(5):last-child
+    )
+    > .dashboard__numero:nth-child(4) {
+    padding-left: 0;
+    border-left: 0;
+  }
 }
 
 /* Celular: números em duas colunas; a linha divisória só entre vizinhos. */

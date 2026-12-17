@@ -3949,7 +3949,7 @@ function indicadoresSinteticos() {
           ["Millennials", 8, 73],
           ["Geração Z", 3, 27],
         ]),
-        escolaridade: dist([]),
+        escolaridade: dist([], ["Sem escolaridade", 11, 100]),
         comEnsinoSuperior: sem("sem escolaridade no cadastro"),
       },
       tempoDeCasa: {
@@ -4261,10 +4261,10 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
       expect(c.querySelector(".dashboard__piramide-barra")).toBeNull();
     }
     expect(
-      within(bloco("Escolaridade")).getByRole("link", {
-        name: "Completar cadastro",
+      within(bloco("Escolaridade")).getByRole("button", {
+        name: /Ver quem falta/,
       }),
-    ).toHaveAttribute("href", "#/pessoas/colaboradores");
+    ).toHaveAttribute("aria-haspopup", "dialog");
   });
 
   it("Movimentação: resumo, blocos na ordem da referência, funil e tempo até contratar", async () => {
@@ -4473,7 +4473,7 @@ describe("T247 (AJ-27) — textos das abas do Dashboard sem gafes", () => {
     await lido();
     const b = bloco("Tempo de casa");
     expect(b).toHaveTextContent("Saíram antes de 90 dias0%");
-    expect(b).toHaveTextContent("Há mais de 2 anos73%");
+    expect(b).toHaveTextContent("Estão há mais de 2 anos73%");
     expect(b).toHaveTextContent("Com 5 anos ou mais0%");
   });
 
@@ -4649,7 +4649,7 @@ describe("T247 (AJ-28) — Distribuição do time e Tempo de casa", () => {
     const destaques = [...b.querySelectorAll(".dashboard__numero")];
     expect(destaques.map((d) => d.querySelector("dt")!.textContent)).toEqual([
       "Saíram antes de 90 dias",
-      "Há mais de 2 anos",
+      "Estão há mais de 2 anos",
       "Com 5 anos ou mais",
     ]);
     expect(destaques[1]!.querySelector(".dashboard__numero-barra")).toHaveStyle(
@@ -4667,6 +4667,9 @@ describe("T247 (AJ-28) — Distribuição do time e Tempo de casa", () => {
     await lido();
     const b = bloco("Tempo de casa");
     expect(b).toHaveTextContent("Calculado com 11 de 11 pessoas");
+    expect(b.querySelector(".dashboard__destaque strong")).toHaveTextContent(
+      /^2,3$/,
+    );
     expect(
       within(b).queryByRole("link", { name: /Ver quem falta/ }),
     ).toBeNull();
@@ -4773,7 +4776,7 @@ describe("T247 (AJ-29) — gráficos das outras abas no estilo novo", () => {
     const geracoes = bloco("Gerações");
     expect(
       geracoes.querySelector(".dashboard__base-calculo"),
-    ).toHaveTextContent("Sem data de nascimento: 2 pessoasVer quem falta");
+    ).toHaveTextContent("Calculado com 9 de 11 pessoasVer quem falta");
     // T264 — abre a lista de quem falta, não a listagem inteira.
     expect(
       within(geracoes).getByRole("button", { name: /Ver quem falta/ }),
@@ -4999,6 +5002,38 @@ describe("T264 — cards do time e o topo do resumo", () => {
     );
   });
 
+  it("rodapé igual em todos os cards: a base do cálculo e o link que muda com os dados", async () => {
+    servidorComQuemFalta((d) => {
+      d.indicadores.retrato.comNascimento = 11;
+      d.indicadores.retrato.sexo = dist([
+        ["Mulheres", 6, 55],
+        ["Homens", 5, 45],
+      ]);
+      d.indicadores.retrato.piramideOutros = 0;
+      d.indicadores.retrato.escolaridade = dist(
+        [["Superior completo", 8, 73]],
+        ["Sem escolaridade", 3, 27],
+      );
+    });
+    render(<Tela aba="pessoas" podeGerarRelatorioAnual />);
+    await lido();
+    const rodape = (t: string) =>
+      bloco(t).querySelector(".dashboard__base-calculo");
+    // Cadastro completo: o mesmo link em todos.
+    expect(rodape("Quem é o time")).toHaveTextContent(
+      /^Idade e gerações calculadas com 11 de 11 pessoasVer colaboradores →$/,
+    );
+    for (const t of ["Gerações", "Idade e gênero"]) {
+      expect(rodape(t)).toHaveTextContent(
+        /^Calculado com 11 de 11 pessoasVer colaboradores →$/,
+      );
+    }
+    // Com dado em branco: quem falta.
+    expect(rodape("Escolaridade")).toHaveTextContent(
+      /^Calculado com 8 de 11 pessoasVer quem falta →$/,
+    );
+  });
+
   it("número grande só no número: a unidade fica pequena, e o '—' não tem barra", async () => {
     servidorComQuemFalta((d) => {
       d.indicadores.gestao.mulheresNaGestao = sem("menos de 3 gestores");
@@ -5043,7 +5078,7 @@ describe("T264 — cards do time e o topo do resumo", () => {
     await lido();
     const b = bloco("Quem é o time");
     expect(b.querySelector(".dashboard__base-calculo")).toHaveTextContent(
-      "Idade e gerações calculadas com 10 de 11 pessoas · gênero com 9 de 11Ver quem falta",
+      "Idade e gerações calculadas com 10 de 11 pessoasVer quem falta",
     );
     const abrir = within(b).getByRole("button", { name: /Ver quem falta/ });
     abrir.focus();
@@ -5092,7 +5127,7 @@ describe("T264 — cards do time e o topo do resumo", () => {
     render(<Tela podeGerarRelatorioAnual />);
     await lido();
     const b = bloco("Quem é o time");
-    expect(b).toHaveTextContent("gênero com 0 de 11");
+    expect(b).not.toHaveTextContent("gênero com");
     // O título diz só o que falta de verdade.
     fireEvent.click(within(b).getByRole("button", { name: /Ver quem falta/ }));
     expect(

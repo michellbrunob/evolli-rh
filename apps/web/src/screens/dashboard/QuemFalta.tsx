@@ -1,6 +1,6 @@
 /**
  * T264 — "Ver quem falta": o atalho dos cards do time e o painel lateral com
- * as pessoas sem data de nascimento ou gênero no cadastro. Cada linha diz
+ * as pessoas sem data de nascimento, gênero ou escolaridade no cadastro. Cada linha diz
  * quem é, o que falta e leva à edição do cadastro. A lista é lida só quando
  * o painel abre (`GET /dashboard/quem-falta`, com a mesma permissão dos
  * indicadores).
@@ -28,6 +28,7 @@ import { iniciaisDe } from "../pessoas/iniciais";
 const ROTULO_DO_DADO: Readonly<Record<DadoQueFaltaApi, string>> = {
   nascimento: "data de nascimento",
   sexo: "gênero",
+  escolaridade: "escolaridade",
 };
 
 type Campos = readonly DadoQueFaltaApi[];
@@ -169,7 +170,9 @@ function LinhaDaPessoa({
         href={rotaDaFicha({
           colaboradorId: p.colaboradorId,
           aba: "dados",
-          edicao: "dados-basicos",
+          edicao: p.faltam.every((f) => f === "escolaridade")
+            ? "formacao-academica"
+            : "dados-basicos",
         })}
       >
         <span className="dashboard__quem-falta-avatar" aria-hidden="true">

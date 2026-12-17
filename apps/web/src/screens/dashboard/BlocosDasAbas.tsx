@@ -16,6 +16,7 @@ import type {
 } from "../../api/indicadoresDoDashboardClient";
 import { plural } from "./dashboardDados";
 import {
+  BaseDoCalculo,
   ABRIR_VAGA,
   Barras,
   Bloco,
@@ -38,7 +39,6 @@ import {
   type Kpi,
   type LinhaDeBarra,
 } from "./IndicadoresDoAno";
-import { VerQuemFalta } from "./QuemFalta";
 
 // ---------------------------------------------------------------------------
 // Resumo de cada aba
@@ -195,10 +195,6 @@ export function Geracoes({
 }) {
   const g = indicadores.retrato.geracoes;
   const comDado = g.itens.length > 0 || g.agrupados !== null;
-  const semNascimento = Math.max(
-    0,
-    indicadores.retrato.sexo.total - indicadores.retrato.comNascimento,
-  );
   return (
     <Bloco
       titulo="Gerações"
@@ -214,15 +210,12 @@ export function Geracoes({
       {comDado ? (
         <>
           <Mosaico distribuicao={g} />
-          {semNascimento > 0 ? (
-            <p className="dashboard__base-calculo">
-              <span>
-                Sem data de nascimento:{" "}
-                <strong>{plural(semNascimento, "pessoa", "pessoas")}</strong>
-              </span>
-              <VerQuemFalta campos={["nascimento"]} />
-            </p>
-          ) : null}
+          <BaseDoCalculo
+            texto="Calculado com"
+            parte={indicadores.retrato.comNascimento}
+            total={g.total}
+            campos={["nascimento"]}
+          />
         </>
       ) : (
         <Vazio
@@ -249,21 +242,27 @@ export function Escolaridade({
       subtitulo="Maior grau de instrução informado"
       regra={
         <p>
-          O grau de instrução do cadastro de cada pessoa ativa. Grupos com menos
-          de 3 pessoas ficam juntos.
+          O maior grau das formações da ficha: graduação concluída é superior
+          completo; em andamento, incompleto. Curso livre e certificação não
+          contam. Grupos com menos de 3 pessoas ficam juntos.
         </p>
       }
     >
       {comDado ? (
         <Barras linhas={linhasDaDistribuicao(e)} maximo={e.total} />
       ) : (
-        <Vazio
-          titulo="Sem escolaridade no cadastro"
-          acao={{ rotulo: "Completar cadastro", href: COLABORADORES }}
-        >
-          Preencha o grau de instrução na ficha de cada pessoa.
+        <Vazio titulo="Sem escolaridade no cadastro">
+          A pessoa cadastra a formação pelo Portal do colaborador e o RH aprova.
         </Vazio>
       )}
+      {e.total > 0 ? (
+        <BaseDoCalculo
+          texto="Calculado com"
+          parte={e.total - (e.semDado?.pessoas ?? 0)}
+          total={e.total}
+          campos={["escolaridade"]}
+        />
+      ) : null}
     </Bloco>
   );
 }

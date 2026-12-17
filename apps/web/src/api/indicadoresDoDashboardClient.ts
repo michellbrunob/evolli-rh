@@ -254,7 +254,7 @@ export interface IndicadoresDoDashboardApi {
 }
 
 /** T264 — o que pode faltar no cadastro para as contas do time. */
-export type DadoQueFaltaApi = "nascimento" | "sexo";
+export type DadoQueFaltaApi = "nascimento" | "sexo" | "escolaridade";
 
 export interface PessoaComDadoEmBrancoApi {
   readonly colaboradorId: string;

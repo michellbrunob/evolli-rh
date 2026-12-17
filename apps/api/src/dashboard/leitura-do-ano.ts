@@ -8,6 +8,10 @@ import {
 } from "../pessoas/ausencias/calculo-ausencias";
 import { montarResultados } from "../pesquisas/calculo-resultados";
 import type { Secao, ValorRespondido } from "../pesquisas/pesquisas.types";
+import {
+  escolaridadeDoCadastro,
+  type FormacaoDoCadastro,
+} from "./escolaridade-do-cadastro";
 import { generoDoCadastro } from "./genero-do-cadastro";
 import {
   calcularIndicadoresDoAno,
@@ -45,6 +49,34 @@ function grupo(
   g: { id: string; nome: string } | null | undefined,
 ): Grupo | null {
   return g ? { id: g.id, nome: g.nome } : null;
+}
+
+/** T264 — as formações da ficha de cada pessoa (as removidas, não). */
+export async function formacoesPorColaborador(
+  db: Db,
+  empresaId: string,
+  colaboradores: readonly string[],
+): Promise<ReadonlyMap<string, readonly FormacaoDoCadastro[]>> {
+  const linhas = await db.formacaoColaborador.findMany({
+    where: {
+      empresaId,
+      colaboradorId: { in: [...colaboradores] },
+      removidoEm: null,
+    },
+    select: { colaboradorId: true, tipo: true, inicio: true, conclusao: true },
+  });
+  const mapa = new Map<string, FormacaoDoCadastro[]>();
+  for (const l of linhas) {
+    mapa.set(l.colaboradorId, [
+      ...(mapa.get(l.colaboradorId) ?? []),
+      {
+        tipo: l.tipo,
+        inicio: l.inicio ? diaDe(l.inicio) : null,
+        conclusao: l.conclusao ? diaDe(l.conclusao) : null,
+      },
+    ]);
+  }
+  return mapa;
 }
 
 export async function lerDadosDoAno(
@@ -115,6 +147,11 @@ export async function lerDadosDoAno(
     },
   });
   const perfilDe = new Map(perfis.map((p) => [p.colaboradorId, p]));
+  const formacoesDe = await formacoesPorColaborador(
+    db,
+    empresaId,
+    colaboradores,
+  );
 
   const vinculos: VinculoDoAno[] = validos.map((v) => {
     const desligamento =
@@ -155,7 +192,11 @@ export async function lerDadosDoAno(
       salario,
       nascimento: perfil?.dataNascimento ? diaDe(perfil.dataNascimento) : null,
       sexo: generoDoCadastro(perfil),
-      escolaridade: perfil?.escolaridade ?? null,
+      escolaridade: escolaridadeDoCadastro(
+        formacoesDe.get(v.colaboradorId) ?? [],
+        perfil?.escolaridade,
+        periodo.fim,
+      ),
     };
   });
   const ids = vinculos.map((v) => v.id);

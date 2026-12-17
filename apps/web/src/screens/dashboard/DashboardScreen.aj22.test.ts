@@ -277,4 +277,17 @@ describe("T264 — tamanhos do card Quem é o time iguais aos dos outros cards",
   it("os pontos ficam no alto do card, junto do título", () => {
     expect(regra(".dashboard__pontos-quadro")).toContain("align-items: start");
   });
+
+  it("rodapé em 13 px, como o texto de apoio, com a seta discreta", () => {
+    // Link e botão com a mesma altura: rodapés vizinhos na mesma linha.
+    expect(
+      regra(".dashboard__base-calculo > .dashboard__ver-quem-falta"),
+    ).toContain("min-height: 1.5rem");
+    expect(regra(".dashboard__base-calculo")).toContain(
+      "font-size: var(--text-caption)",
+    );
+    expect(
+      regra('.dashboard__ver-quem-falta > [aria-hidden="true"]'),
+    ).toContain("color: var(--color-ink-subtle)");
+  });
 });
