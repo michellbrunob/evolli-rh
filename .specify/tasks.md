@@ -4003,8 +4003,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         registro completo vive na branch dela.
 
 151.  **T254 - Dependências de produção: correções dentro da mesma versão principal**
-      - **Estado:** em revisão na própria branch (`claude/t254-dependencias-producao`), PR #242 aberta,
-        atualizada com a T258 em `main` (`7fded2ea`, PR #249); merge só com ordem da proprietária.
+      - **Estado:** integrada em `main` pela PR #242 (squash `1b41420f`, 17/12/2026). Convergida na
+        T262.
       - **Objetivo:** primeira etapa da melhoria técnica sem interromper a homologação. Confirmar
         cada alerta de segurança das dependências de produção da API (versão instalada, uso
         efetivo no código, versão corrigida) e aplicar só as correções que ficam na mesma versão
@@ -4016,8 +4016,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         permissões, banco, homologação e prévia.
 
 152.  **T255 - E2E: contagem global da fila que já falhou na CI e teto de processos**
-      - **Estado:** em revisão na própria branch (`claude/t255-e2e-contagens-globais`), PR #243 aberta,
-        atualizada com a T258 em `main` (`7fded2ea`, PR #249); merge só com ordem da proprietária.
+      - **Estado:** integrada em `main` pela PR #243 (squash `54a56aab`, 17/12/2026). Convergida na
+        T262.
       - **Objetivo:** segunda etapa da melhoria técnica. Corrigir só a contagem global que já
         derrubou a CI (Reuniões 1:1, run 48543840913, depois da T244): a mesma asserção "o
         registro não põe nada na fila" passa a comparar a fila antes e depois do registro, em vez
@@ -4028,8 +4028,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         regras, permissões e banco.
 
 153.  **T256 - Nodemailer 6 → 10 (alerta de envio a domínio errado)**
-      - **Estado:** em revisão na própria branch (`claude/t256-nodemailer-10`), PR #244 aberta,
-        atualizada com a T258 em `main` (`7fded2ea`, PR #249); merge só com ordem da proprietária.
+      - **Estado:** integrada em `main` pela PR #244 (squash `b19a5984`, 17/12/2026). Convergida na
+        T262.
       - **Objetivo:** atualizar o `nodemailer` da API de 6.9.16 para 10.6.6, com troca de versão
         principal autorizada pela proprietária em 14/12/2026, depois do levantamento da T254: o
         endereço `"x@externo x"@permitido`, aceito pelo `@IsEmail()` e pela lista permitida, era
@@ -4056,8 +4056,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         férias, 13º e rescisão, holerite gerado pelo Evolli, Secullum, eSocial e pagamento.
 
 156.  **T259 - Ambiente da API conferido na subida**
-      - **Estado:** em revisão na própria branch (`claude/t259-ambiente-validado`), PR #245 aberta,
-        atualizada com a T258 em `main` (`7fded2ea`, PR #249); merge só com ordem da proprietária.
+      - **Estado:** integrada em `main` pela PR #245 (squash `567e0d33`, 17/12/2026). Convergida na
+        T262.
       - **Objetivo:** terceira etapa da melhoria técnica (E3). Conferir na subida da API as
         variáveis de ambiente que hoje só são lidas no uso (intervalos dos agendadores, fila de
         e-mail, SMTP, R2, antivírus e chaves de cifra) e a `DATABASE_URL` (`localhost` e falta de
@@ -4068,8 +4068,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         padrão, regra, permissão, banco, homologação ou prévia.
 
 157.  **T260 - Testes da web sem avisos do React e do jsdom**
-      - **Estado:** em revisão na própria branch (`claude/t260-testes-web-sem-avisos`), PR #247 aberta,
-        atualizada com a T258 em `main` (`7fded2ea`, PR #249); merge só com ordem da proprietária.
+      - **Estado:** integrada em `main` pela PR #247 (squash `6d8197b7`, 17/12/2026). Convergida na
+        T262.
       - **Objetivo:** quarta etapa da melhoria técnica (E4). Tirar do log da suíte da web os
         avisos de atualização fora do `act()` e os "Not implemented" do jsdom, esperando nos
         testes o que a tela ainda carrega, sem silenciar o console e sem mudar nenhuma
@@ -4087,6 +4087,17 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         [documento de decisão](../docs/decisions/t261-aviso-nova-versao.md).
       - **Fora de escopo:** notificação com o sistema fechado, recarga automática e o endpoint
         `GET /v1/versao`, que continua como está.
+
+159.  **T262 - INSS de 2027 (tabela prevista) e versão 1.2.0**
+      - **Estado:** em revisão na própria branch (`claude/t262-inss-2027-v1-2-0`), PR #250 aberta,
+        atualizada com a T260 em `main` (`6d8197b7`, PR #247). Merge autorizado pela proprietária
+        (17/12/2026), com a CI verde.
+      - **Objetivo:** permitir o cálculo de conferência do INSS e do IRRF nas folhas de 2027 antes da
+        portaria de janeiro, com uma tabela prevista sempre identificada como previsão, e publicar a
+        versão 1.2.0 com a Folha de Pagamento em Novidades, conforme as
+        [regras legais da Folha](../docs/decisions/t258-folha-regras-legais.md) (seção 1.1).
+      - **Fora de escopo:** tabela oficial de 2027 (não publicada), salário mínimo de 2027 no alerta
+        (sem decreto) e mudança no IRRF.
 
 ## Regra obrigatória para as próximas tarefas
 

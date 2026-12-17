@@ -6,13 +6,16 @@
  * docs/decisions/t258-folha-regras-legais.md).
  *
  * O INSS segue a competência e a tabela muda todo janeiro (portaria): ano
- * sem tabela cadastrada não calcula. O IRRF segue a data de pagamento e a
+ * sem tabela cadastrada não calcula. Até a portaria sair, o ano pode ter uma
+ * tabela `prevista` (T262): calcula, e a conferência avisa que é previsão. O IRRF segue a data de pagamento e a
  * tabela vale até nova lei: usa a mais recente em vigor naquele mês.
  */
 
 /** Alíquotas em milésimos (7,5% = 75). */
 export interface TabelaDoInss {
   readonly ano: number;
+  /** A portaria do ano ainda não saiu: números projetados, não oficiais. */
+  readonly prevista?: boolean;
   readonly faixas: readonly {
     readonly ate: number;
     readonly aliquota: number;
@@ -49,6 +52,20 @@ const INSS: Readonly<Record<number, TabelaDoInss>> = {
       { ate: 290284, aliquota: 90 },
       { ate: 435427, aliquota: 120 },
       { ate: 847555, aliquota: 140 },
+    ],
+  },
+  // PREVISÃO (T262, 17/12/2026), até a portaria de janeiro de 2027: 1ª faixa no
+  // salário mínimo pela regra em vigor (R$ 1.743,00) e as demais de 2026 + 4,89%
+  // (INPC em 12 meses até novembro). Ao sair a portaria, trocar os valores e
+  // tirar `prevista`; o que já foi calculado vira "cálculo desatualizado".
+  2027: {
+    ano: 2027,
+    prevista: true,
+    faixas: [
+      { ate: 174300, aliquota: 75 },
+      { ate: 304479, aliquota: 90 },
+      { ate: 456719, aliquota: 120 },
+      { ate: 889000, aliquota: 140 },
     ],
   },
 };
@@ -247,14 +264,19 @@ export function memoriaDoInss(
     `Base do INSS: ${reais(r.base)}${
       colunas.length ? ` (${colunas.join(", ")})` : ""
     }.`,
-    `Tabela de ${t.ano}, pela competência, progressiva por faixa:`,
+    `Tabela ${t.prevista ? "prevista " : ""}de ${t.ano}, pela competência, progressiva por faixa:`,
     ...r.faixas.map(
       (f) =>
         `${pct(f.aliquota)} sobre ${reais(f.base)} (até ${reais(f.ate)}) = ${reais(f.centavos)}`,
     ),
   ];
   if (r.noTeto) linhas.push("Base no teto do salário de contribuição.");
-  linhas.push(`INSS: ${reais(r.centavos)}.`, AVISO_DO_CALCULO);
+  linhas.push(`INSS: ${reais(r.centavos)}.`);
+  if (t.prevista)
+    linhas.push(
+      `Previsão: a tabela oficial do INSS de ${t.ano} sai por portaria em janeiro.`,
+    );
+  linhas.push(AVISO_DO_CALCULO);
   return linhas;
 }
 
@@ -265,6 +287,8 @@ export function memoriaDoIrrf(
   e: {
     inss: number;
     inssDigitado: boolean;
+    /** O INSS calculado veio de uma tabela prevista. */
+    inssPrevisto?: boolean;
     dependentes: number;
     pensao: number;
     pagamento: string;
@@ -277,7 +301,11 @@ export function memoriaDoIrrf(
     }.`,
     `Tabela em vigor desde 01/${t.ano}, pela data de pagamento (${e.pagamento}).`,
     `Pelas deduções: ${reais(r.bruto)} − INSS ${reais(e.inss)}${
-      e.inssDigitado ? " (o valor lançado)" : " (o calculado)"
+      e.inssDigitado
+        ? " (o valor lançado)"
+        : e.inssPrevisto
+          ? " (o calculado, pela tabela prevista)"
+          : " (o calculado)"
     }${e.dependentes ? ` − ${e.dependentes} × ${reais(t.dependente)} de dependentes` : ""}${
       e.pensao ? ` − pensão ${reais(e.pensao)}` : ""
     } = base ${reais(r.baseDeducoes)}; imposto ${reais(r.impostoDeducoes)}.`,

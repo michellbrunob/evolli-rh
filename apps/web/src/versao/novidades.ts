@@ -25,6 +25,23 @@ export interface Novidade {
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    versao: "1.2.0",
+    data: "2026-12-17",
+    resumo:
+      "Chega a Folha de Pagamento: preparar a folha do mês, conferir, fechar e entregar os holerites, tudo no Evolli. O valor oficial continua sendo o da contabilidade.",
+    impactos: [
+      "Folha do mês: salário, benefícios, férias e ausências vêm do cadastro, com a origem de cada valor.",
+      "Planilha: edição direto na célula, com salvamento automático, desfazer, filtros, colunas da empresa e exportação para Excel.",
+      "INSS e IRRF: calculados para conferência, com a conta explicada. O valor digitado nunca é trocado; o Evolli só avisa quando ele está longe do cálculo.",
+      "INSS de 2027: até a tabela oficial sair, em janeiro, o cálculo usa uma tabela prevista e avisa que é previsão.",
+      "Faltas: ao registrar a ausência, escolha se ela desconta na folha, com o descanso da semana.",
+      "Conferência e fechamento: pendências e alertas antes de fechar, e reabertura só com justificativa.",
+      "Holerites: envie o PDF da contabilidade, confira a separação por pessoa e publique no Portal.",
+      "Acesso: RH e DP trabalham na folha, o financeiro só consulta e os demais perfis não a veem.",
+      "Aviso de versão nova: quando o Evolli é atualizado, um aviso aparece na tela, e cada pessoa atualiza no seu tempo.",
+    ],
+  },
+  {
     versao: "1.1.0",
     data: "2026-12-15",
     resumo:

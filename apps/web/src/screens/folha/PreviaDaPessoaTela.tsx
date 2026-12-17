@@ -27,7 +27,7 @@ import {
 } from "../../format/data";
 import { formatarCentavos } from "../../format/moeda";
 import { plural } from "../../format/plural";
-import { IconeInformacao } from "../../ui/icones";
+import { IconeAviso, IconeInformacao } from "../../ui/icones";
 import { Esqueleto } from "../../ui/movimento";
 import { rotuloDoTipoDeAusencia } from "../calendario/regrasDoCalendario";
 import { rotuloDoVinculo } from "../portal/textosDoPortal";
@@ -1291,6 +1291,15 @@ function ComoCalculou({ calculo }: { readonly calculo: CalculoDaPessoa }) {
       <p className="folha__suave">
         Só para conferência: o valor oficial é o da contabilidade.
       </p>
+      {calculo.tabelaPrevista ? (
+        <p className="folha__nota folha__nota--alerta" role="note">
+          <IconeAviso tamanho={16} />
+          <span>
+            Previsão: a tabela oficial do INSS deste ano ainda não saiu. Os
+            valores mudam quando ela entrar no Evolli.
+          </span>
+        </p>
+      ) : null}
       {itens.length === 0 ? (
         <p className="folha__suave">
           {calculo.semTabela.length > 0

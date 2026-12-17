@@ -3780,27 +3780,33 @@ Integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026); convergida no 
 
 Em andamento na própria branch (`claude/t253-sessoes-no-sistema`).
 
-## Dependências de produção — T254 (em revisão; PR #242)
+## Dependências de produção — T254 (integrada; PR #242)
 
-| Tarefa | Estado         | Escopo                                                                                     |
-| ------ | -------------- | ------------------------------------------------------------------------------------------ |
-| T254   | **Em revisão** | Alertas confirmados um a um; overrides só dentro da versão principal; majors para decisão. |
+| Tarefa | Estado        | Escopo                                                                                     |
+| ------ | ------------- | ------------------------------------------------------------------------------------------ |
+| T254   | **Integrada** | Alertas confirmados um a um; overrides só dentro da versão principal; majors para decisão. |
+
+Integrada em `main` pela PR #242 (squash `1b41420f`, 17/12/2026); convergida na T262.
 
 **Decisão:** [t254-dependencias-producao.md](../docs/decisions/t254-dependencias-producao.md).
 
-## E2E: contagem global da fila e teto de processos — T255 (em revisão; PR #243)
+## E2E: contagem global da fila e teto de processos — T255 (integrada; PR #243)
 
-| Tarefa | Estado         | Escopo                                                                             |
-| ------ | -------------- | ---------------------------------------------------------------------------------- |
-| T255   | **Em revisão** | Reuniões 1:1 compara a fila antes e depois; e2e com no máximo 4 processos (local). |
+| Tarefa | Estado        | Escopo                                                                             |
+| ------ | ------------- | ---------------------------------------------------------------------------------- |
+| T255   | **Integrada** | Reuniões 1:1 compara a fila antes e depois; e2e com no máximo 4 processos (local). |
+
+Integrada em `main` pela PR #243 (squash `54a56aab`, 17/12/2026); convergida na T262.
 
 **Decisão:** [t255-e2e-contagem-global.md](../docs/decisions/t255-e2e-contagem-global.md).
 
-## Nodemailer 6 → 10 — T256 (em revisão; PR #244)
+## Nodemailer 6 → 10 — T256 (integrada; PR #244)
 
-| Tarefa | Estado         | Escopo                                                                          |
-| ------ | -------------- | ------------------------------------------------------------------------------- |
-| T256   | **Em revisão** | `nodemailer` 10.6.6 na API (autorizado em 14/12/2026); sai `@types/nodemailer`. |
+| Tarefa | Estado        | Escopo                                                                          |
+| ------ | ------------- | ------------------------------------------------------------------------------- |
+| T256   | **Integrada** | `nodemailer` 10.6.6 na API (autorizado em 14/12/2026); sai `@types/nodemailer`. |
+
+Integrada em `main` pela PR #244 (squash `b19a5984`, 17/12/2026); convergida na T262.
 
 **Decisão:** [t256-nodemailer-10.md](../docs/decisions/t256-nodemailer-10.md).
 
@@ -3824,19 +3830,23 @@ proporcional, PLR, dependentes no IR e o PDF real de holerite.
 
 **Decisão:** [t258-folha-de-pagamento.md](../docs/decisions/t258-folha-de-pagamento.md).
 
-## Ambiente da API conferido na subida — T259 (em revisão; PR #245)
+## Ambiente da API conferido na subida — T259 (integrada; PR #245)
 
-| Tarefa | Estado         | Escopo                                                                                 |
-| ------ | -------------- | -------------------------------------------------------------------------------------- |
-| T259   | **Em revisão** | Aviso no log da subida para variável fora da forma; nomes só; padrões e regras iguais. |
+| Tarefa | Estado        | Escopo                                                                                 |
+| ------ | ------------- | -------------------------------------------------------------------------------------- |
+| T259   | **Integrada** | Aviso no log da subida para variável fora da forma; nomes só; padrões e regras iguais. |
+
+Integrada em `main` pela PR #245 (squash `567e0d33`, 17/12/2026); convergida na T262.
 
 **Decisão:** [t259-ambiente-validado.md](../docs/decisions/t259-ambiente-validado.md).
 
-## Testes da web sem avisos do React e do jsdom — T260 (em revisão; PR #247)
+## Testes da web sem avisos do React e do jsdom — T260 (integrada; PR #247)
 
-| Tarefa | Estado         | Escopo                                                                                     |
-| ------ | -------------- | ------------------------------------------------------------------------------------------ |
-| T260   | **Em revisão** | Os testes esperam o que a tela ainda carrega; console não silenciado; verificações iguais. |
+| Tarefa | Estado        | Escopo                                                                                     |
+| ------ | ------------- | ------------------------------------------------------------------------------------------ |
+| T260   | **Integrada** | Os testes esperam o que a tela ainda carrega; console não silenciado; verificações iguais. |
+
+Integrada em `main` pela PR #247 (squash `6d8197b7`, 17/12/2026); convergida na T262.
 
 **Decisão:** [t260-testes-web-sem-avisos.md](../docs/decisions/t260-testes-web-sem-avisos.md).
 
@@ -3849,3 +3859,11 @@ proporcional, PLR, dependentes no IR e o PDF real de holerite.
 Integrada em `main` pela PR #248 (squash `03f481c3`, 17/12/2026); convergida na atualização da T258 com a `main`.
 
 **Decisão:** [t261-aviso-nova-versao.md](../docs/decisions/t261-aviso-nova-versao.md).
+
+## INSS de 2027 e versão 1.2.0 — T262 (em revisão; PR #250)
+
+| Tarefa | Estado         | Escopo                                                                                  |
+| ------ | -------------- | --------------------------------------------------------------------------------------- |
+| T262   | **Em revisão** | Tabela prevista do INSS de 2027, sempre marcada como previsão, e a v1.2.0 em Novidades. |
+
+**Decisão:** [t258-folha-regras-legais.md](../docs/decisions/t258-folha-regras-legais.md), seção 1.1.

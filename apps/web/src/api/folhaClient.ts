@@ -70,6 +70,7 @@ export type CodigoDeInconsistencia =
   | "encargos_nao_informados"
   | "encargo_divergente"
   | "calculo_desatualizado"
+  | "tabela_prevista"
   | "ativo_fora_da_folha"
   | "fora_do_periodo"
   | "cadastro_mudou"
@@ -372,6 +373,8 @@ export interface CalculoDaPessoa {
   readonly inss: ItemDoCalculo | null;
   readonly irrf: ItemDoCalculo | null;
   readonly semTabela: readonly ("inss" | "irrf")[];
+  /** INSS calculado com a tabela prevista (a oficial do ano não saiu). */
+  readonly tabelaPrevista?: boolean;
 }
 
 export interface ResultadoDoCalculo {
@@ -380,6 +383,7 @@ export interface ResultadoDoCalculo {
   readonly mantidos: number;
   readonly divergentes: number;
   readonly semTabela: boolean;
+  readonly tabelaPrevista?: boolean;
   /** Quantos valores ficaram diferentes do que estava na folha. */
   readonly mudaram: number;
 }

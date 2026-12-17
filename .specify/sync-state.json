@@ -3,7 +3,7 @@
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-12-17",
   "lastIntegratedTask": 252,
-  "lastRecordedTask": 261,
+  "lastRecordedTask": 262,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,34 +11,14 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T256",
-    "status": "melhoria_tecnica_em_revisao",
-    "reason": "T258 (Folha de Pagamento) integrada em main pela PR #249 (squash 7fded2ea); convergida na atualização das PRs #242 a #245 e #247 com a main. T250, T253 e T257 seguem abertas nas próprias branches. T254, T255, T256, T259 e T260 (melhoria técnica) em revisão nas PRs #242 a #245 e #247, cada uma com o próprio documento em docs/decisions; merge só com ordem da proprietária."
+    "id": "T262",
+    "status": "inss_2027_e_v1_2_0_em_revisao",
+    "reason": "T258 (PR #249, squash 7fded2ea) e a melhoria técnica T254, T255, T256, T259 e T260 (PRs #242 a #245 e #247) integradas em main; convergidas até a T262. T250, T253 e T257 seguem abertas nas próprias branches. T262 (tabela prevista do INSS de 2027 e versão 1.2.0) em revisão na PR #250, conforme docs/decisions/t258-folha-regras-legais.md, seção 1.1."
   },
   "openDeliveries": [
     {
-      "id": "T254",
-      "pullRequest": 242,
-      "status": "em_revisao"
-    },
-    {
-      "id": "T255",
-      "pullRequest": 243,
-      "status": "em_revisao"
-    },
-    {
-      "id": "T256",
-      "pullRequest": 244,
-      "status": "em_revisao"
-    },
-    {
-      "id": "T259",
-      "pullRequest": 245,
-      "status": "em_revisao"
-    },
-    {
-      "id": "T260",
-      "pullRequest": 247,
+      "id": "T262",
+      "pullRequest": 250,
       "status": "em_revisao"
     }
   ],

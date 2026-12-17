@@ -188,6 +188,7 @@ export type CodigoDeInconsistencia =
   | "encargos_nao_informados"
   | "encargo_divergente"
   | "calculo_desatualizado"
+  | "tabela_prevista"
   | "faltas_desatualizadas"
   | "fora_do_periodo"
   | "cadastro_mudou"
@@ -223,6 +224,8 @@ export interface EntradaDaConferencia {
   encargoDivergente?: boolean;
   /** Entrega 4: valor calculado antes ficou diferente do cálculo de hoje. */
   calculoDesatualizado?: boolean;
+  /** INSS calculado com a tabela prevista do ano (a oficial não saiu). */
+  tabelaPrevista?: boolean;
   /** As faltas do mês pedem um desconto diferente do lançado. */
   faltasDesatualizadas?: boolean;
   /** O vínculo já não está no período (desligamento registrado depois). */
@@ -233,8 +236,20 @@ export interface EntradaDaConferencia {
   salarioAbaixoDoMinimo?: boolean;
 }
 
-/** Salário mínimo de 2026, em centavos. */
-export const SALARIO_MINIMO = 162_100;
+/** Salário mínimo em centavos, por ano (Decreto 12.797/2025). */
+const SALARIO_MINIMO: Readonly<Record<number, number>> = { 2026: 162_100 };
+
+/**
+ * O mínimo em vigor na competência. Ano sem decreto cadastrado usa o último
+ * oficial: previsão não vira alerta de salário abaixo do mínimo.
+ */
+export function salarioMinimo(c: Competencia): number {
+  const [ano] = anoMes(c);
+  const anos = Object.keys(SALARIO_MINIMO).map(Number);
+  const vale = anos.filter((a) => a <= ano);
+  return SALARIO_MINIMO[Math.max(...(vale.length ? vale : anos))]!;
+}
+
 /** Quem recebe ao menos o mínimo na jornada cheia. */
 export const VINCULOS_COM_MINIMO: ReadonlySet<string> = new Set([
   "clt",
@@ -270,6 +285,7 @@ export function inconsistenciasDaPessoa(
   }
   if (e.encargoDivergente) alerta("encargo_divergente");
   if (e.calculoDesatualizado) alerta("calculo_desatualizado");
+  if (e.tabelaPrevista) alerta("tabela_prevista");
   if (e.faltasDesatualizadas) alerta("faltas_desatualizadas");
   if (e.foraDoPeriodo) alerta("fora_do_periodo");
   if (e.cadastroMudou) alerta("cadastro_mudou");

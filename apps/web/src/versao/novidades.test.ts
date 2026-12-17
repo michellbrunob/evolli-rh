@@ -50,9 +50,25 @@ describe("NOVIDADES", () => {
     }
   });
 
-  it("T247 — a v1.1.0 traz os ajustes do RH e os módulos que faltavam", () => {
+  it("T262 — a v1.2.0 traz a Folha, sem chamá-la de oficial", () => {
     const v = NOVIDADES[0]!;
-    expect(v.versao).toBe("1.1.0");
+    expect(v.versao).toBe("1.2.0");
+    expect(v.data).toBe("2026-12-17");
+    const texto = [v.resumo, ...v.impactos].join(" ");
+    for (const parte of [
+      "Folha de Pagamento",
+      "o da contabilidade",
+      "Holerites",
+      "tabela prevista",
+      "Aviso de versão nova",
+    ]) {
+      expect(texto, parte).toContain(parte);
+    }
+    expect(texto).not.toMatch(/T\d{3}|folha oficial|ciclo de avalia/i);
+  });
+
+  it("T247 — a v1.1.0 traz os ajustes do RH e os módulos que faltavam", () => {
+    const v = NOVIDADES.find((n) => n.versao === "1.1.0")!;
     expect(v.data).toBe("2026-12-15");
     const texto = [v.resumo, ...v.impactos].join(" ");
     for (const modulo of [

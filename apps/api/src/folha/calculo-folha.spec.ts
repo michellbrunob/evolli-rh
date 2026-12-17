@@ -19,11 +19,32 @@ describe("T258 (entrega 4) — cálculo de conferência de INSS e IRRF", () => {
   it("tabelas por vigência: 2026 existe; antes de 2026 e anos sem tabela, não", () => {
     expect(T_INSS.ano).toBe(2026);
     expect(tabelaDoInss("2025-12")).toBeNull();
-    expect(tabelaDoInss("2027-01")).toBeNull();
+    expect(tabelaDoInss("2028-01")).toBeNull();
     expect(tabelaDoIrrf("2026-12")?.ano).toBe(2026);
     // O IRRF vale até nova lei; o INSS muda todo janeiro.
     expect(tabelaDoIrrf("2027-01")?.ano).toBe(2026);
     expect(tabelaDoIrrf("2025-12")).toBeNull();
+  });
+
+  it("T262 — 2027 é tabela prevista: calcula e a memória diz que é previsão", () => {
+    const t = tabelaDoInss("2027-01")!;
+    expect(T_INSS.prevista).toBeUndefined();
+    expect(t).toMatchObject({ ano: 2027, prevista: true });
+    // 1ª faixa = mínimo pela regra; as demais = 2026 + 4,89% (INPC até nov.).
+    expect(t.faixas.map((f) => f.ate)).toEqual([
+      174300,
+      ...T_INSS.faixas.slice(1).map((f) => Math.round(f.ate * 1.0489)),
+    ]);
+    expect(t.faixas.map((f) => f.aliquota)).toEqual(
+      T_INSS.faixas.map((f) => f.aliquota),
+    );
+    const r = calcularInss(1000000, t);
+    expect(r).toMatchObject({ centavos: 103577, noTeto: true });
+    const m = memoriaDoInss(r, t, ["Salário base"]);
+    expect(m[1]).toContain("Tabela prevista de 2027");
+    expect(m.join(" ")).toContain("sai por portaria em janeiro");
+    expect(m.at(-1)).toBe(AVISO_DO_CALCULO);
+    expect(memoriaDoInss(r, T_INSS, []).join(" ")).not.toMatch(/previs/i);
   });
 
   it("INSS progressivo por faixa, arredondado uma vez no total; teto", () => {
